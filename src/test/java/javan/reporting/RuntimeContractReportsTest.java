@@ -7,6 +7,7 @@ import org.junit.jupiter.api.parallel.Isolated;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -315,7 +316,8 @@ final class RuntimeContractReportsTest {
         final String executableName = System.getProperty("os.name", "").toLowerCase().contains("win") ? "java.exe" : "java";
         final Path executable = javaHome.resolve("bin").resolve(executableName);
 
-        final RuntimeContractReports.Report report = new RuntimeContractReports().write(
+        // Verify real tool output separately from the production inspection budget.
+        final RuntimeContractReports.Report report = new RuntimeContractReports(new ProcessRunner(Duration.ofSeconds(30))).write(
             tempDir.resolve(".javan"),
             "app",
             List.of(executable)
