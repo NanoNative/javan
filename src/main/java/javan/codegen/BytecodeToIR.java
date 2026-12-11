@@ -3212,6 +3212,13 @@ public final class BytecodeToIR {
         final StackValue value = popObjectValue(classFile, method, instruction, stack);
         objectLocalLambdas.remove(slot);
         final IrExpression target = localOrCreate(locals, localDeclarations, slot, IrType.OBJECT);
+        for (final StackValue pending : stack) {
+            if (pending.expression().isPresent()
+                && readsArrayLengthOfLocal(pending.expression().orElseThrow(), target)) {
+                snapshotOperandStack(instructions, stack, locals, localDeclarations, false);
+                break;
+            }
+        }
         instructions.add(IrInstruction.assignObject(target.value(), stackValueExpression(value)));
         updateObjectLocalKind(objectLocalKinds, slot, value.kind());
         if (value.throwable().isPresent()) {
@@ -3219,6 +3226,18 @@ public final class BytecodeToIR {
         } else {
             objectLocalThrowableTypes.put(slot, null);
         }
+    }
+
+    static boolean readsArrayLengthOfLocal(final IrExpression expression, final IrExpression local) {
+        if (expression.kind() == IrExpression.Kind.ARRAY_LENGTH && expression.arguments().getFirst().equals(local)) {
+            return true;
+        }
+        for (final IrExpression argument : expression.arguments()) {
+            if (readsArrayLengthOfLocal(argument, local)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static void newMultiArray(

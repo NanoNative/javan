@@ -865,6 +865,64 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void arrayLengthSnapshotsValueBeforeLocalReassignment() throws Exception {
+        final Path project = project("array-length-local-snapshot");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static int referenceSnapshot(final int size) {
+                    Object[] values = new String[size];
+                    return values.length + (values = new String[7]).length;
+                }
+
+                private static int primitiveNestedSnapshot(final int size) {
+                    int[] values = new int[size];
+                    return (values.length + 2) + (values = new int[7]).length;
+                }
+
+                private static int unrelatedLocal(final int size) {
+                    final int[] values = new int[size];
+                    int[] other = new int[4];
+                    return (values.length + 2) + (other = new int[7]).length;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(referenceSnapshot(2));
+                    System.out.println(primitiveNestedSnapshot(2));
+                    System.out.println(unrelatedLocal(2));
+                    System.out.println(referenceSnapshot(0));
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> stress = Map.of(
+            "JAVAN_HEAP_LIMIT_BYTES", "2048",
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, stress)).isEqualTo(jvmOutput).isEqualTo("""
+            9
+            11
+            11
+            7
+            """);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.exitCode()).as(release.stderr()).isZero();
+        assertThat(process(
+            project,
+            List.of(project.resolve(".javan/bin/array-length-local-snapshot").toString()),
+            defaultProcessTimeout(),
+            stress
+        ).stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
     void uncaughtArrayLengthStopsCallerBeforeSideEffects() throws Exception {
         final Path project = project("array-length-uncaught");
         writeJava(project, "com.acme.Main", """
