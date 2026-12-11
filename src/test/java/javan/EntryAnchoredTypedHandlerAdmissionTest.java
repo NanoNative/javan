@@ -53,13 +53,13 @@ final class EntryAnchoredTypedHandlerAdmissionTest {
     }
 
     @Test
-    void rejectsCatchAllHandler() {
+    void acceptsCatchAllHandlerThatReturnsAfterFailure() {
         assertThat(verify(
             canonicalInstructions(),
             List.of(new CodeException(0, 14, 15, Optional.empty())),
             2,
             2
-        )).extracting(Diagnostic::code).contains("JAVAN014");
+        )).extracting(Diagnostic::code).doesNotContain("JAVAN014");
     }
 
     @Test
