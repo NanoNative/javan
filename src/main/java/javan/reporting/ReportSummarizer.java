@@ -1068,7 +1068,8 @@ public final class ReportSummarizer {
         int depth = 0;
         boolean quoted = false;
         boolean escaped = false;
-        for (int index = 0; index < value.length(); index++) {
+        final int length = value.length();
+        for (int index = 0; index < length; index++) {
             final char ch = value.charAt(index);
             if (escaped) {
                 escaped = false;
@@ -1151,7 +1152,8 @@ public final class ReportSummarizer {
         int depth = 0;
         boolean quoted = false;
         boolean escaped = false;
-        for (int index = start; index < value.length(); index++) {
+        final int length = value.length();
+        for (int index = start; index < length; index++) {
             final char ch = value.charAt(index);
             if (escaped) {
                 escaped = false;
