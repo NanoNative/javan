@@ -542,8 +542,9 @@ types, retained application subtypes and interfaces, compatible nested arrays, a
 stores remain accepted. Opaque platform or legacy component and value types without canonical
 metadata retain the previous unchecked boundary to avoid rejecting valid stores.
 Supported javac catch-all `finally` handlers may directly protect these checked reference stores
-and modeled `Number` or `Number[]` checkcasts. Cleanup runs before the original pending exception
-continues to a typed caller or the native boundary.
+and modeled throwing checkcasts to String, boxed primitive wrappers, built-in arrays, `Number` or
+`Number[]`. Cleanup runs exactly once before a successful return or before the original pending
+exception continues to a typed caller or the native boundary.
 `System.arraycopy` checks null operands, tracked array operands, primitive/reference compatibility
 and primitive component identity before checking ranges. Reference copies use the same modeled
 component compatibility as array stores, stop at the first incompatible value, preserve the valid

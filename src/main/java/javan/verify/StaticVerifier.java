@@ -4495,7 +4495,7 @@ public final class StaticVerifier {
                 && !supportedTransportedThrowableCall(classes, instruction, "java/lang/Throwable")
                 && !(instruction.opcode() == 83 && supportedArrayStoreThrowable("java/lang/Throwable"))
                 && !(instruction.className().isPresent()
-                    && JdkCallSupport.isNumberRuntimeTypeTarget(instruction.className().orElseThrow())
+                    && JdkCallSupport.isThrowingRuntimeCheckcastTarget(instruction.className().orElseThrow())
                     && supportedCheckcastThrowable(instruction, "java/lang/Throwable"))
                 && !supportedInterruptedWaitProtectedInstruction(instruction)
                 && !supportedFinallyProtectedLocalInstruction(instruction)

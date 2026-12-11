@@ -326,35 +326,74 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
-    void finallyDoesNotBroadenOtherCheckedCastTargets() throws Exception {
-        final Path project = project("string-checkcast-finally-unsupported");
+    void stringAndBoxedCheckcastsRunFinallyBeforeReturningOrPropagating() throws Exception {
+        final Path project = project("string-boxed-checkcast-finally");
         writeJava(project, "com.acme.Main", """
             package com.acme;
 
             public final class Main {
+                private static int cleanups;
+
                 private Main() {
                 }
 
-                private static String castWithCleanup(final Object value) {
+                private static String stringWithCleanup(final Object value) {
                     try {
                         return (String) value;
                     } finally {
-                        System.out.println("cleanup");
+                        cleanups++;
+                    }
+                }
+
+                private static Integer integerWithCleanup(final Object value) {
+                    try {
+                        return (Integer) value;
+                    } finally {
+                        cleanups++;
                     }
                 }
 
                 public static void main(final String[] args) {
-                    System.out.println(castWithCleanup(args));
+                    final Object text = "sample";
+                    final Object integer = Integer.valueOf(900);
+                    System.out.println(stringWithCleanup(text) == text);
+                    System.out.println(integerWithCleanup(integer) == integer);
+                    System.out.println(stringWithCleanup(null) == null);
+                    System.out.println(integerWithCleanup(null) == null);
+                    System.out.println(cleanups);
+                    try {
+                        stringWithCleanup(integer);
+                    } catch (final ClassCastException expected) {
+                        System.out.println(cleanups);
+                    }
+                    try {
+                        integerWithCleanup(text);
+                    } catch (final ClassCastException expected) {
+                        System.out.println(cleanups);
+                    }
+                    System.out.println(stringWithCleanup(text) == text);
+                    System.out.println(integerWithCleanup(integer) == integer);
+                    System.out.println(cleanups);
                 }
             }
             """);
 
-        final CliRun check = run(tempDir, "check", project.toString());
-        assertThat(check.exitCode()).isEqualTo(2);
-        assertThat(check.stderr()).contains(
-            "JAVAN014",
-            "castWithCleanup(Ljava/lang/Object;)Ljava/lang/String;"
-        );
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            true
+            true
+            4
+            5
+            6
+            true
+            true
+            8
+            """);
     }
 
     @Test
@@ -927,8 +966,84 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
-    void finallyDoesNotBroadenBuiltInArrayCheckcastTargets() throws Exception {
-        final Path project = project("built-in-array-checkcast-finally-unsupported");
+    void builtInArrayCheckcastsRunFinallyBeforeReturningOrPropagating() throws Exception {
+        final Path project = project("built-in-array-checkcast-finally");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int cleanups;
+
+                private Main() {
+                }
+
+                private static Object[] objectArrayWithCleanup(final Object value) {
+                    try {
+                        return (Object[]) value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static byte[] byteArrayWithCleanup(final Object value) {
+                    try {
+                        return (byte[]) value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final Object references = new Integer[1];
+                    final Object nestedPrimitive = new int[1][];
+                    final Object bytes = new byte[1];
+                    System.out.println(objectArrayWithCleanup(references) == references);
+                    System.out.println(objectArrayWithCleanup(nestedPrimitive) == nestedPrimitive);
+                    System.out.println(byteArrayWithCleanup(bytes) == bytes);
+                    System.out.println(objectArrayWithCleanup(null) == null);
+                    System.out.println(byteArrayWithCleanup(null) == null);
+                    System.out.println(cleanups);
+                    final Object wrongReference = new int[1];
+                    try {
+                        objectArrayWithCleanup(wrongReference);
+                    } catch (final ClassCastException expected) {
+                        System.out.println(cleanups);
+                    }
+                    final Object wrongPrimitive = new boolean[1];
+                    try {
+                        byteArrayWithCleanup(wrongPrimitive);
+                    } catch (final ClassCastException expected) {
+                        System.out.println(cleanups);
+                    }
+                    System.out.println(objectArrayWithCleanup(nestedPrimitive) == nestedPrimitive);
+                    System.out.println(byteArrayWithCleanup(bytes) == bytes);
+                    System.out.println(cleanups);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            true
+            true
+            true
+            5
+            6
+            7
+            true
+            true
+            9
+            """);
+    }
+
+    @Test
+    void finallyDoesNotBroadenUnmodeledReferenceArrayCheckcastTargets() throws Exception {
+        final Path project = project("reference-array-checkcast-finally-unsupported");
         writeJava(project, "com.acme.Main", """
             package com.acme;
 
@@ -936,9 +1051,9 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
                 private Main() {
                 }
 
-                private static byte[] castWithCleanup(final Object value) {
+                private static String[] castWithCleanup(final Object value) {
                     try {
-                        return (byte[]) value;
+                        return (String[]) value;
                     } finally {
                         System.out.println("cleanup");
                     }
@@ -954,7 +1069,7 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
         assertThat(check.exitCode()).isEqualTo(2);
         assertThat(check.stderr()).contains(
             "JAVAN014",
-            "castWithCleanup(Ljava/lang/Object;)[B"
+            "castWithCleanup(Ljava/lang/Object;)[Ljava/lang/String;"
         );
     }
 
