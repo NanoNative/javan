@@ -496,6 +496,7 @@ public final class CompatibilityReports {
             pass("closed-world-setboolean"),
             pass("closed-world-setbyte-widening"),
             pass("closed-world-setshort-widening"),
+            pass("closed-world-setchar-widening"),
             pass("closed-world-get-small-integral"),
             pass("closed-world-instance-int-field-write"),
             pass("closed-world-declared-constructor-invocation"),

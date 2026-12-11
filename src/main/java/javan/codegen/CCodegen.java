@@ -248,6 +248,9 @@ public final class CCodegen {
         if (features.fieldSetShort()) {
             emitFieldPrimitiveAccessHelper(program, c, "set_short");
         }
+        if (features.fieldSetChar()) {
+            emitFieldPrimitiveAccessHelper(program, c, "set_char");
+        }
         if (features.fieldSetLong()) {
             emitFieldPrimitiveAccessHelper(program, c, "set_long");
         }
@@ -476,6 +479,9 @@ public final class CCodegen {
         if (features.fieldSetShort()) {
             header.append("int javan_generated_field_set_short(void* field, void* target, void* caller, void* caller_nest, int new_value);\n");
         }
+        if (features.fieldSetChar()) {
+            header.append("int javan_generated_field_set_char(void* field, void* target, void* caller, void* caller_nest, int new_value);\n");
+        }
         if (features.fieldSetLong()) {
             header.append("int javan_generated_field_set_long(void* field, void* target, void* caller, void* caller_nest, long long new_value);\n");
         }
@@ -598,6 +604,9 @@ public final class CCodegen {
         }
         if (features.fieldSetShort()) {
             emitFieldPrimitiveAccessHelper(program, core, "set_short");
+        }
+        if (features.fieldSetChar()) {
+            emitFieldPrimitiveAccessHelper(program, core, "set_char");
         }
         if (features.fieldSetLong()) {
             emitFieldPrimitiveAccessHelper(program, core, "set_long");
@@ -873,6 +882,9 @@ public final class CCodegen {
         }
         if (features.fieldSetShort()) {
             emitFieldPrimitiveAccessHelper(program, c, "set_short");
+        }
+        if (features.fieldSetChar()) {
+            emitFieldPrimitiveAccessHelper(program, c, "set_char");
         }
         if (features.fieldSetLong()) {
             emitFieldPrimitiveAccessHelper(program, c, "set_long");
@@ -2041,7 +2053,8 @@ public final class CCodegen {
         final boolean booleanValue = operation.endsWith("_boolean");
         final boolean byteValue = operation.endsWith("_byte");
         final boolean shortValue = operation.endsWith("_short");
-        final boolean smallIntegralWrite = write && (byteValue || shortValue);
+        final boolean charValue = operation.endsWith("_char");
+        final boolean smallIntegralWrite = write && (byteValue || shortValue || charValue);
         if (doubleValue && !write) c.append("JAVAN_PROGRAM_LINKAGE double javan_generated_field_");
         else if (floatValue && !write) c.append("JAVAN_PROGRAM_LINKAGE float javan_generated_field_");
         else c.append(wide && !write ? "JAVAN_PROGRAM_LINKAGE long long javan_generated_field_" : "JAVAN_PROGRAM_LINKAGE int javan_generated_field_");
@@ -2096,7 +2109,8 @@ public final class CCodegen {
                 };
                 if (write) {
                     if ((byteValue && !List.of("B", "S", "I", "J", "F", "D").contains(field.descriptor()))
-                        || (shortValue && !List.of("S", "I", "J", "F", "D").contains(field.descriptor()))) {
+                        || (shortValue && !List.of("S", "I", "J", "F", "D").contains(field.descriptor()))
+                        || (charValue && !List.of("C", "I", "J", "F", "D").contains(field.descriptor()))) {
                         c.append("        javan_pending_throw(\"java/lang/IllegalArgumentException\", NULL, NULL, NULL, NULL, -1, -1, NULL); return 0;\n    }\n");
                     } else {
                         c.append("        ").append(value).append(booleanValue ? " = (new_value & 1); return 0;\n    }\n" : " = new_value; return 0;\n    }\n");
@@ -6450,6 +6464,10 @@ public final class CCodegen {
             return calls("javan_generated_field_set_short");
         }
 
+        private boolean fieldSetChar() {
+            return calls("javan_generated_field_set_char");
+        }
+
         private boolean fieldSetLong() {
             return calls("javan_generated_field_set_long");
         }
@@ -6527,7 +6545,7 @@ public final class CCodegen {
         }
 
         private boolean classAssignability() {
-            return methodInvocation() || constructorInvocation() || fieldGetInt() || fieldGetBoolean() || fieldGetByte() || fieldGetShort() || fieldGetChar() || fieldGetLong() || fieldGetDouble() || fieldGetFloat() || fieldSetInt() || fieldSetBoolean() || fieldSetByte() || fieldSetShort() || fieldSetLong() || fieldSetDouble() || fieldSetFloat() || calls("javan_class_is_instance") || calls("javan_class_is_assignable_from")
+            return methodInvocation() || constructorInvocation() || fieldGetInt() || fieldGetBoolean() || fieldGetByte() || fieldGetShort() || fieldGetChar() || fieldGetLong() || fieldGetDouble() || fieldGetFloat() || fieldSetInt() || fieldSetBoolean() || fieldSetByte() || fieldSetShort() || fieldSetChar() || fieldSetLong() || fieldSetDouble() || fieldSetFloat() || calls("javan_class_is_instance") || calls("javan_class_is_assignable_from")
                 || calls("javan_class_cast") || calls("javan_method_can_access") || calls("javan_record_shape_validate");
         }
     }

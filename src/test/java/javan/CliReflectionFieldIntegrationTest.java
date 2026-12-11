@@ -3485,8 +3485,11 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
 
     @Test
     void initializesIncompatibleStaticSmallIntegralTargetsBeforeTypeFailure() throws Exception {
-        for (final String accessor : List.of("Byte", "Short")) {
-            final String primitive = accessor.equals("Byte") ? "byte" : "short";
+        for (final String accessor : List.of("Byte", "Short", "Char")) {
+            final String primitive;
+            if (accessor.equals("Byte")) primitive = "byte";
+            else if (accessor.equals("Short")) primitive = "short";
+            else primitive = "char";
             final Path project = project("reflection-static-set-" + primitive + "-incompatible-initializer-failure");
             writeJava(project, "com.acme.Main", """
                 package com.acme;
@@ -3606,6 +3609,83 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
         final CliRun build = run(tempDir, "build", project.toString());
         assertThat(build.exitCode()).as(build.stderr()).isZero();
         final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-short-access").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("null\nwrong\ndenied\n");
+    }
+
+    @Test
+    void writesCharFieldsUnsignedAndRejectsIncompatibleTypesLikeJvm() throws Exception {
+        final Path project = project("reflection-field-set-char");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            public final class Main {
+                public static final class StaticModel {
+                    static { System.out.println("initialized"); }
+                    public static char value = 7;
+                }
+                public static final class Model {
+                    public char character; public int number; public long large;
+                    public float single; public double wide; public byte narrowByte;
+                    public short narrowShort; public boolean flag; public String reference;
+                }
+                public static void main(String[] args) throws Exception {
+                    var shared = StaticModel.class.getDeclaredField("value");
+                    System.out.println("before"); shared.setChar(null, (char) 65535);
+                    System.out.println((int) StaticModel.value);
+                    Model model = new Model();
+                    Model.class.getDeclaredField("character").setChar(model, (char) 65535);
+                    Model.class.getDeclaredField("number").setChar(model, (char) 65535);
+                    Model.class.getDeclaredField("large").setChar(model, (char) 65535);
+                    Model.class.getDeclaredField("single").setChar(model, (char) 65535);
+                    Model.class.getDeclaredField("wide").setChar(model, (char) 65535);
+                    System.out.println((int) model.character); System.out.println(model.number);
+                    System.out.println(model.large); System.out.println(model.single); System.out.println(model.wide);
+                    try { Model.class.getDeclaredField("narrowByte").setChar(model, (char) 1); }
+                    catch (IllegalArgumentException expected) { System.out.println("byte rejected"); }
+                    try { Model.class.getDeclaredField("narrowShort").setChar(model, (char) 1); }
+                    catch (IllegalArgumentException expected) { System.out.println("short rejected"); }
+                    try { Model.class.getDeclaredField("flag").setChar(model, (char) 1); }
+                    catch (IllegalArgumentException expected) { System.out.println("boolean rejected"); }
+                    try { Model.class.getDeclaredField("reference").setChar(model, (char) 1); }
+                    catch (IllegalArgumentException expected) { System.out.println("reference rejected"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-char").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo(
+            "before\ninitialized\n65535\n65535\n65535\n65535\n65535.0\n65535.0\n"
+                + "byte rejected\nshort rejected\nboolean rejected\nreference rejected\n");
+    }
+
+    @Test
+    void checksCharFieldWriteReceiverAndAccess() throws Exception {
+        final Path project = project("reflection-field-set-char-access");
+        writeJava(project, "com.other.Model", """
+            package com.other;
+            public class Model { public char value; private char secret; }
+            """);
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import com.other.Model;
+            import java.lang.reflect.Field;
+            public final class Main {
+                public static void main(String[] args) throws Exception {
+                    Field value = Model.class.getDeclaredField("value"), secret = Model.class.getDeclaredField("secret");
+                    Object wrong = new Object(); Model model = new Model();
+                    try { value.setChar(null, (char) 1); } catch (NullPointerException e) { System.out.println("null"); }
+                    try { value.setChar(wrong, (char) 1); } catch (IllegalArgumentException e) { System.out.println("wrong"); }
+                    try { secret.setChar(model, (char) 1); } catch (IllegalAccessException e) { System.out.println("denied"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-char-access").toString()));
         assertThat(result.exitCode()).as(result.stderr()).isZero();
         assertThat(result.stdout()).isEqualTo(expected).isEqualTo("null\nwrong\ndenied\n");
     }

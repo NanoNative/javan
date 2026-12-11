@@ -181,6 +181,7 @@ public final class JdkCallSupport {
         runtime("Field.setBoolean", "java/lang/reflect/Field", "setBoolean", "(Ljava/lang/Object;Z)V"),
         runtime("Field.setByte", "java/lang/reflect/Field", "setByte", "(Ljava/lang/Object;B)V"),
         runtime("Field.setShort", "java/lang/reflect/Field", "setShort", "(Ljava/lang/Object;S)V"),
+        runtime("Field.setChar", "java/lang/reflect/Field", "setChar", "(Ljava/lang/Object;C)V"),
         runtime("Field.setLong", "java/lang/reflect/Field", "setLong", "(Ljava/lang/Object;J)V"),
         runtime("Field.setDouble", "java/lang/reflect/Field", "setDouble", "(Ljava/lang/Object;D)V"),
         runtime("Field.setFloat", "java/lang/reflect/Field", "setFloat", "(Ljava/lang/Object;F)V"),
@@ -3038,6 +3039,7 @@ public final class JdkCallSupport {
                 || "setBoolean".equals(methodRef.name()) && "(Ljava/lang/Object;Z)V".equals(methodRef.descriptor())
                 || "setByte".equals(methodRef.name()) && "(Ljava/lang/Object;B)V".equals(methodRef.descriptor())
                 || "setShort".equals(methodRef.name()) && "(Ljava/lang/Object;S)V".equals(methodRef.descriptor())
+                || "setChar".equals(methodRef.name()) && "(Ljava/lang/Object;C)V".equals(methodRef.descriptor())
                 || "setLong".equals(methodRef.name()) && "(Ljava/lang/Object;J)V".equals(methodRef.descriptor())
                 || "setDouble".equals(methodRef.name()) && "(Ljava/lang/Object;D)V".equals(methodRef.descriptor())
                 || "setFloat".equals(methodRef.name()) && "(Ljava/lang/Object;F)V".equals(methodRef.descriptor()))) {

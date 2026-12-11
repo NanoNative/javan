@@ -5089,8 +5089,13 @@ final class BytecodeToIRInvokeSupport {
             && "setByte".equals(methodRef.name()) && "(Ljava/lang/Object;B)V".equals(methodRef.descriptor());
         final boolean shortFieldWrite = "java/lang/reflect/Field".equals(methodRef.owner())
             && "setShort".equals(methodRef.name()) && "(Ljava/lang/Object;S)V".equals(methodRef.descriptor());
-        if (byteFieldWrite || shortFieldWrite) {
-            final String fieldWriteKind = byteFieldWrite ? "byte" : "short";
+        final boolean charFieldWrite = "java/lang/reflect/Field".equals(methodRef.owner())
+            && "setChar".equals(methodRef.name()) && "(Ljava/lang/Object;C)V".equals(methodRef.descriptor());
+        if (byteFieldWrite || shortFieldWrite || charFieldWrite) {
+            final String fieldWriteKind;
+            if (byteFieldWrite) fieldWriteKind = "byte";
+            else if (shortFieldWrite) fieldWriteKind = "short";
+            else fieldWriteKind = "char";
             final IrExpression value = popInt(classFile, method, stack);
             final IrExpression target = popObject(classFile, method, stack);
             final IrExpression receiver = popObject(classFile, method, stack);
