@@ -493,6 +493,217 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void stringTypeOperationsUseCanonicalClassRelation() throws Exception {
+        final Path project = project("string-type-operations");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+
+                private Main() {
+                }
+
+                private static boolean stringValue(final Object value) {
+                    return value instanceof String;
+                }
+
+                private static boolean stringArray(final Object value) {
+                    return value instanceof String[];
+                }
+
+                private static int stringLength(final Object value) {
+                    if (value instanceof String text) {
+                        return text.length();
+                    }
+                    return -1;
+                }
+
+                private static int stringArrayLength(final Object value) {
+                    if (value instanceof String[] strings) {
+                        return strings.length;
+                    }
+                    return -1;
+                }
+
+                private static String[] cast(final Object value) {
+                    return (String[]) value;
+                }
+
+                private static String[] caller(final Object value) {
+                    final String[] result = cast(value);
+                    effects++;
+                    return result;
+                }
+
+                private static boolean rejected(final Object value) {
+                    try {
+                        caller(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final Object literal = "value";
+                    final Object managed = String.valueOf(args.length);
+                    System.out.println(stringValue(literal));
+                    System.out.println(stringValue(managed));
+                    System.out.println(stringValue(new char[1]));
+                    System.out.println(stringValue(new Object()));
+                    System.out.println(stringValue(null));
+                    System.out.println(stringLength(literal));
+                    System.out.println(stringLength(new Object()));
+
+                    final Object allocated = new String[] { "value" };
+                    final Object objectArray = new Object[] { "value" };
+                    final Object nested = new String[1][];
+                    System.out.println(stringArray(args));
+                    System.out.println(stringArray(allocated));
+                    System.out.println(stringArray(objectArray));
+                    System.out.println(stringArray(nested));
+                    System.out.println(stringArray(null));
+                    System.out.println(stringArrayLength(allocated));
+                    System.out.println(stringArrayLength(objectArray));
+
+                    System.out.println(cast(args) == args);
+                    System.out.println(cast(allocated) == allocated);
+                    System.out.println(cast(null) == null);
+                    int failures = 0;
+                    if (rejected(objectArray)) failures++;
+                    if (rejected(nested)) failures++;
+                    System.out.println(failures);
+                    System.out.println(effects);
+                    System.out.println(caller(allocated) == allocated);
+                    System.out.println(effects);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            false
+            false
+            false
+            5
+            -1
+            true
+            true
+            false
+            false
+            false
+            1
+            -1
+            true
+            true
+            true
+            2
+            0
+            true
+            1
+            """);
+    }
+
+    @Test
+    void uncaughtStringArrayCheckcastStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("string-array-checkcast-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static String[] cast(final Object value) {
+                    return (String[]) value;
+                }
+
+                private static String[] caller(final Object value) {
+                    final String[] result = cast(value);
+                    System.out.println("effect");
+                    return result;
+                }
+
+                public static void main(final String[] args) {
+                    final Object invalid = new Object[] { "value" };
+                    System.out.println("before");
+                    caller(invalid);
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains("java/lang/ClassCastException");
+    }
+
+    @Test
+    void stringTypeOperationsDoNotBroadenInterfaceArrayTargets() throws Exception {
+        final Path project = project("string-type-operations-interface-array-bounded");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static boolean interfaceArray(final Object value) {
+                    return value instanceof CharSequence[];
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(interfaceArray(args));
+                }
+            }
+            """);
+
+        final CliRun check = run(tempDir, "check", project.toString());
+        assertThat(check.exitCode()).isEqualTo(2);
+        assertThat(check.stderr()).contains(
+            "JAVAN045",
+            "[Ljava/lang/CharSequence;"
+        );
+    }
+
+    @Test
+    void stringTypeOperationsDoNotBroadenNestedArrayTargets() throws Exception {
+        final Path project = project("string-type-operations-nested-array-bounded");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static boolean nestedStringArray(final Object value) {
+                    return value instanceof String[][];
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(nestedStringArray(new String[1][]));
+                }
+            }
+            """);
+
+        final CliRun check = run(tempDir, "check", project.toString());
+        assertThat(check.exitCode()).isEqualTo(2);
+        assertThat(check.stderr()).contains(
+            "JAVAN045",
+            "[[Ljava/lang/String;"
+        );
+    }
+
+    @Test
     void boxedPrimitiveCheckcastsPreserveIdentityAndTransportFailures() throws Exception {
         final Path project = project("boxed-primitive-checkcast");
         writeJava(project, "com.acme.Main", """
@@ -1042,6 +1253,66 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void stringArrayCheckcastRunsFinallyBeforeReturningOrPropagating() throws Exception {
+        final Path project = project("string-array-checkcast-finally");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int cleanups;
+
+                private Main() {
+                }
+
+                private static String[] castWithCleanup(final Object value) {
+                    try {
+                        return (String[]) value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final Object allocated = new String[] { "value" };
+                    System.out.println(castWithCleanup(args) == args);
+                    System.out.println(castWithCleanup(allocated) == allocated);
+                    System.out.println(castWithCleanup(null) == null);
+                    System.out.println(cleanups);
+                    final Object objectArray = new Object[] { "value" };
+                    try {
+                        castWithCleanup(objectArray);
+                    } catch (final ClassCastException expected) {
+                        System.out.println(cleanups);
+                    }
+                    final Object nested = new String[1][];
+                    try {
+                        castWithCleanup(nested);
+                    } catch (final ClassCastException expected) {
+                        System.out.println(cleanups);
+                    }
+                    System.out.println(castWithCleanup(allocated) == allocated);
+                    System.out.println(cleanups);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            true
+            3
+            4
+            5
+            true
+            6
+            """);
+    }
+
+    @Test
     void finallyDoesNotBroadenUnmodeledReferenceArrayCheckcastTargets() throws Exception {
         final Path project = project("reference-array-checkcast-finally-unsupported");
         writeJava(project, "com.acme.Main", """
@@ -1051,9 +1322,9 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
                 private Main() {
                 }
 
-                private static String[] castWithCleanup(final Object value) {
+                private static CharSequence[] castWithCleanup(final Object value) {
                     try {
-                        return (String[]) value;
+                        return (CharSequence[]) value;
                     } finally {
                         System.out.println("cleanup");
                     }
@@ -1069,7 +1340,7 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
         assertThat(check.exitCode()).isEqualTo(2);
         assertThat(check.stderr()).contains(
             "JAVAN014",
-            "castWithCleanup(Ljava/lang/Object;)[Ljava/lang/String;"
+            "castWithCleanup(Ljava/lang/Object;)[Ljava/lang/CharSequence;"
         );
     }
 

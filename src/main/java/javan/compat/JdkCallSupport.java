@@ -1937,10 +1937,22 @@ public final class JdkCallSupport {
      * @return true when the modeled target can transport {@code ClassCastException}
      */
     public static boolean isThrowingRuntimeCheckcastTarget(final String target) {
-        return "java/lang/String".equals(target)
+        return isClassBackedRuntimeTypeTarget(target)
             || isBoxedPrimitiveRuntimeTypeTarget(target)
-            || isNumberRuntimeTypeTarget(target)
             || (target != null && target.startsWith("[") && builtinInstanceOfTargetId(target).isPresent());
+    }
+
+    /**
+     * Returns whether direct {@code instanceof} uses the canonical runtime Class relation.
+     *
+     * @param target JVM internal target name or array descriptor
+     * @return true for the modeled String and Number scalar or array targets
+     */
+    public static boolean isClassBackedRuntimeTypeTarget(final String target) {
+        return "java/lang/String".equals(target)
+            || "[Ljava/lang/String;".equals(target)
+            || "java/lang/Number".equals(target)
+            || "[Ljava/lang/Number;".equals(target);
     }
 
     /**
@@ -1958,16 +1970,6 @@ public final class JdkCallSupport {
                 "java/lang/Float", "java/lang/Double", "java/lang/Boolean", "java/lang/Character" -> true;
             default -> false;
         };
-    }
-
-    /**
-     * Returns whether the target uses the modeled Number relation for direct type operations.
-     *
-     * @param target JVM internal target name
-     * @return true for scalar Number or one-dimensional Number arrays
-     */
-    public static boolean isNumberRuntimeTypeTarget(final String target) {
-        return "java/lang/Number".equals(target) || "[Ljava/lang/Number;".equals(target);
     }
 
     /**
