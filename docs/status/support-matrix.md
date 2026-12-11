@@ -9,8 +9,8 @@ External project names do not belong in this matrix; this ledger stays compiler-
 
 | Measure | Count |
 | --- | ---: |
-| rows | 412 |
-| pass | 410 |
+| rows | 413 |
+| pass | 411 |
 | scoped | 2 |
 | target | 0 |
 | rejected | 0 |
@@ -46,6 +46,7 @@ Status mapping:
 | `boxed-primitive-gc` | pass |
 | `boxed-primitive-null-unboxing` | pass |
 | `boxed-number-instanceof` | pass |
+| `boxed-wrapper-checkcast` | pass |
 | `atomic-number-type-identity` | pass |
 | `number-checkcast` | pass |
 | `number-array-type-operations` | pass |

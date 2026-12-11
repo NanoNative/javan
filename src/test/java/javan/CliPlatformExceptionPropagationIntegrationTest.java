@@ -454,6 +454,228 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void boxedPrimitiveCheckcastsPreserveIdentityAndTransportFailures() throws Exception {
+        final Path project = project("boxed-primitive-checkcast");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+
+                private Main() {
+                }
+
+                private static Byte asByte(final Object value) {
+                    return (Byte) value;
+                }
+
+                private static Short asShort(final Object value) {
+                    return (Short) value;
+                }
+
+                private static Integer asInteger(final Object value) {
+                    return (Integer) value;
+                }
+
+                private static Long asLong(final Object value) {
+                    return (Long) value;
+                }
+
+                private static Float asFloat(final Object value) {
+                    return (Float) value;
+                }
+
+                private static Double asDouble(final Object value) {
+                    return (Double) value;
+                }
+
+                private static Boolean asBoolean(final Object value) {
+                    return (Boolean) value;
+                }
+
+                private static Character asCharacter(final Object value) {
+                    return (Character) value;
+                }
+
+                private static Integer integerCaller(final Object value) {
+                    final Integer result = asInteger(value);
+                    effects++;
+                    return result;
+                }
+
+                private static boolean rejectsByte(final Object value) {
+                    try {
+                        asByte(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsShort(final Object value) {
+                    try {
+                        asShort(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsInteger(final Object value) {
+                    try {
+                        integerCaller(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsLong(final Object value) {
+                    try {
+                        asLong(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsFloat(final Object value) {
+                    try {
+                        asFloat(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsDouble(final Object value) {
+                    try {
+                        asDouble(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsBoolean(final Object value) {
+                    try {
+                        asBoolean(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsCharacter(final Object value) {
+                    try {
+                        asCharacter(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final Object byteValue = Byte.valueOf((byte) -7);
+                    final Object shortValue = Short.valueOf((short) -300);
+                    final Object integerValue = Integer.valueOf(25);
+                    final Object longValue = Long.valueOf(4294967297L);
+                    final Object floatValue = Float.valueOf(-0.0f);
+                    final Object doubleValue = Double.valueOf(Double.NaN);
+                    final Object booleanValue = Boolean.TRUE;
+                    final Object characterValue = Character.valueOf((char) 65535);
+
+                    int identities = 0;
+                    if (asByte(byteValue) == byteValue) identities++;
+                    if (asShort(shortValue) == shortValue) identities++;
+                    if (asInteger(integerValue) == integerValue) identities++;
+                    if (asLong(longValue) == longValue) identities++;
+                    if (asFloat(floatValue) == floatValue) identities++;
+                    if (asDouble(doubleValue) == doubleValue) identities++;
+                    if (asBoolean(booleanValue) == booleanValue) identities++;
+                    if (asCharacter(characterValue) == characterValue) identities++;
+                    System.out.println(identities);
+
+                    int nulls = 0;
+                    if (asByte(null) == null) nulls++;
+                    if (asShort(null) == null) nulls++;
+                    if (asInteger(null) == null) nulls++;
+                    if (asLong(null) == null) nulls++;
+                    if (asFloat(null) == null) nulls++;
+                    if (asDouble(null) == null) nulls++;
+                    if (asBoolean(null) == null) nulls++;
+                    if (asCharacter(null) == null) nulls++;
+                    System.out.println(nulls);
+
+                    int failures = 0;
+                    if (rejectsByte(shortValue)) failures++;
+                    if (rejectsShort(integerValue)) failures++;
+                    if (rejectsInteger(longValue)) failures++;
+                    if (rejectsLong(floatValue)) failures++;
+                    if (rejectsFloat(doubleValue)) failures++;
+                    if (rejectsDouble(booleanValue)) failures++;
+                    if (rejectsBoolean(characterValue)) failures++;
+                    if (rejectsCharacter(byteValue)) failures++;
+                    System.out.println(failures);
+                    System.out.println(effects);
+                    System.out.println(integerCaller(integerValue) == integerValue);
+                    System.out.println(effects);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            8
+            8
+            8
+            0
+            true
+            1
+            """);
+    }
+
+    @Test
+    void uncaughtBoxedPrimitiveCheckcastStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("boxed-primitive-checkcast-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static Integer cast(final Object value) {
+                    return (Integer) value;
+                }
+
+                private static Integer caller(final Object value) {
+                    final Integer result = cast(value);
+                    System.out.println("effect");
+                    return result;
+                }
+
+                public static void main(final String[] args) {
+                    final Object invalid = Long.valueOf(25L);
+                    System.out.println("before");
+                    caller(invalid);
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains("java/lang/ClassCastException");
+    }
+
+    @Test
     void uncaughtNumberArrayCheckcastFailsAtNativeBoundary() throws Exception {
         final Path project = project("number-array-checkcast-uncaught");
         writeJava(project, "com.acme.Main", """

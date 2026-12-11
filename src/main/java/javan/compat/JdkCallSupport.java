@@ -1937,7 +1937,26 @@ public final class JdkCallSupport {
      * @return true when the modeled target can transport {@code ClassCastException}
      */
     public static boolean isThrowingRuntimeCheckcastTarget(final String target) {
-        return "java/lang/String".equals(target) || isNumberRuntimeTypeTarget(target);
+        return "java/lang/String".equals(target)
+            || isBoxedPrimitiveRuntimeTypeTarget(target)
+            || isNumberRuntimeTypeTarget(target);
+    }
+
+    /**
+     * Returns whether the target is one of the modeled boxed primitive runtime classes.
+     *
+     * @param target JVM internal target name
+     * @return true for the eight boxed primitive wrapper classes
+     */
+    public static boolean isBoxedPrimitiveRuntimeTypeTarget(final String target) {
+        if (target == null) {
+            return false;
+        }
+        return switch (target) {
+            case "java/lang/Byte", "java/lang/Short", "java/lang/Integer", "java/lang/Long",
+                "java/lang/Float", "java/lang/Double", "java/lang/Boolean", "java/lang/Character" -> true;
+            default -> false;
+        };
     }
 
     /**

@@ -6703,7 +6703,7 @@ public final class StaticVerifier {
         if (JdkCallSupport.isNumberRuntimeTypeTarget(target)) {
             return false;
         }
-        if (isSupportedWrapperTarget(target)) {
+        if (JdkCallSupport.isBoxedPrimitiveRuntimeTypeTarget(target)) {
             return false;
         }
         if (JdkCallSupport.builtinInstanceOfTargetId(target).isPresent()) {
@@ -6713,31 +6713,6 @@ public final class StaticVerifier {
             return false;
         }
         return !hasAssignableClass(classes, target);
-    }
-
-    private static boolean isSupportedWrapperTarget(final String target) {
-        if ("java/lang/Integer".equals(target)) {
-            return true;
-        }
-        if ("java/lang/Long".equals(target)) {
-            return true;
-        }
-        if ("java/lang/Float".equals(target)) {
-            return true;
-        }
-        if ("java/lang/Double".equals(target)) {
-            return true;
-        }
-        if ("java/lang/Boolean".equals(target)) {
-            return true;
-        }
-        if ("java/lang/Byte".equals(target)) {
-            return true;
-        }
-        if ("java/lang/Short".equals(target)) {
-            return true;
-        }
-        return "java/lang/Character".equals(target);
     }
 
     private static boolean hasAssignableClass(final Map<String, ClassFile> classes, final String target) {

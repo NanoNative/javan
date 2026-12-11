@@ -192,6 +192,7 @@ final class CompatibilityReportsTest {
             "| `boxed-primitive-null-unboxing` | pass |",
             "| `boxed-primitive-gc` | pass |",
             "| `boxed-number-instanceof` | pass |",
+            "| `boxed-wrapper-checkcast` | pass |",
             "| `atomic-number-type-identity` | pass |",
             "| `number-checkcast` | pass |",
             "| `number-array-type-operations` | pass |",
@@ -715,10 +716,10 @@ final class CompatibilityReportsTest {
             "A broad JDK-compatibility release must report:",
             "The first native release is scenario-bounded.",
             "not a release-completion percentage.",
-            "| support rows | 412 |",
-            "| pass rows | 410 |",
+            "| support rows | 413 |",
+            "| pass rows | 411 |",
             "| scoped rows | 2 |",
-            "| accounted rows | 410 |",
+            "| accounted rows | 411 |",
             "| unaccounted rows | 2 |"
         );
         assertThat(matrix).contains(
