@@ -208,6 +208,7 @@ final class CompatibilityReportsTest {
             "| `string-intrinsics` | pass |",
             "| `jdk-intrinsics-math-round` | pass |",
             "| `closed-world-class-for-name-loader` | pass |",
+            "| `closed-world-class-cast` | pass |",
             "| `closed-world-declared-constructor-invocation` | pass |",
             "| `closed-world-public-constructor-lookup` | pass |",
             "| `closed-world-constructor-metadata-accessors` | pass |",
@@ -704,10 +705,10 @@ final class CompatibilityReportsTest {
             "A broad JDK-compatibility release must report:",
             "The first native release is scenario-bounded.",
             "not a release-completion percentage.",
-            "| support rows | 400 |",
-            "| pass rows | 398 |",
+            "| support rows | 401 |",
+            "| pass rows | 399 |",
             "| scoped rows | 2 |",
-            "| accounted rows | 398 |",
+            "| accounted rows | 399 |",
             "| unaccounted rows | 2 |"
         );
         assertThat(matrix).contains(

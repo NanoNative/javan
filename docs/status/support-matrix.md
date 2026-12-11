@@ -9,8 +9,8 @@ External project names do not belong in this matrix; this ledger stays compiler-
 
 | Measure | Count |
 | --- | ---: |
-| rows | 400 |
-| pass | 398 |
+| rows | 401 |
+| pass | 399 |
 | scoped | 2 |
 | target | 0 |
 | rejected | 0 |
@@ -96,6 +96,7 @@ Status mapping:
 | `closed-world-public-constructor-lookup` | pass |
 | `closed-world-constructor-metadata-accessors` | pass |
 | `closed-world-class-for-name-loader` | pass |
+| `closed-world-class-cast` | pass |
 | `string-intrinsics` | pass |
 | `string-region-matches` | pass |
 | `string-region-matches-ignore-case` | pass |

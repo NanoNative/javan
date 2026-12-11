@@ -505,6 +505,7 @@ public final class CompatibilityReports {
             pass("closed-world-public-constructor-lookup"),
             pass("closed-world-constructor-metadata-accessors"),
             pass("closed-world-class-for-name-loader"),
+            pass("closed-world-class-cast"),
             pass("string-intrinsics"),
             pass("string-region-matches"),
             pass("string-region-matches-ignore-case"),

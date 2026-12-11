@@ -4742,6 +4742,21 @@ final class JdkCallSupportTest {
     }
 
     @Test
+    void classCastTransportsReceiverAndTypeFailures() {
+        final MethodRef cast = new MethodRef(
+            "java/lang/Class",
+            "cast",
+            "(Ljava/lang/Object;)Ljava/lang/Object;"
+        );
+
+        assertThat(JdkCallSupport.isSupported(cast)).isTrue();
+        assertThat(JdkCallSupport.transportedPlatformThrowableTypes(cast)).containsExactly(
+            "java/lang/NullPointerException",
+            "java/lang/ClassCastException"
+        );
+    }
+
+    @Test
     void exactMethodLookupsShareMetadataAndPlatformFailureSupport() {
         final String descriptor = "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;";
         final MethodRef declared = new MethodRef("java/lang/Class", "getDeclaredMethod", descriptor);

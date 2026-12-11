@@ -892,6 +892,14 @@ final class BytecodeToIRInvokeSupport {
             final IrExpression value = popObject(classFile, method, stack);
             final IrExpression receiver = popObject(classFile, method, stack);
             pushObjectCall(instructions, stack, localDeclarations, "javan_class_cast", List.of(receiver, value));
+            BytecodeToIRControlFlowSupport.appendPendingExceptionDispatch(
+                classes,
+                method,
+                instruction,
+                instructions,
+                JdkCallSupport.transportedPlatformThrowableTypes(methodRef),
+                pendingExceptionHandlerStacks
+            );
             return;
         }
         if ("java/lang/Class".equals(methodRef.owner())

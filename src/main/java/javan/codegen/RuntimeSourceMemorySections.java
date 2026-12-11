@@ -4759,13 +4759,23 @@ final class RuntimeSourceMemorySections {
         }
 
         void* javan_class_cast(void* class_value, void* object_value) {
+            if (class_value == NULL) {
+                javan_pending_throw(
+                    "java/lang/NullPointerException",
+                    NULL, NULL, NULL, NULL, -1, -1, NULL
+                );
+                return NULL;
+            }
             if (object_value == NULL) {
                 return NULL;
             }
             if (javan_class_is_instance(class_value, object_value) != 0) {
                 return object_value;
             }
-            javan_panic("Class.cast type mismatch");
+            javan_pending_throw(
+                "java/lang/ClassCastException",
+                NULL, NULL, NULL, NULL, -1, -1, NULL
+            );
             return NULL;
         }
 

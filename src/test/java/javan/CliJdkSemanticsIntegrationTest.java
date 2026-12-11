@@ -1695,6 +1695,67 @@ final class CliJdkSemanticsIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void classCastPreservesIdentityAndTransportsFailures() throws Exception {
+        final Path project = project("class-cast");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                static Object propagate(Class<?> type, Object value) {
+                    return type.cast(value);
+                }
+
+                static void catchWrongType(Object value) {
+                    try { String.class.cast(value); }
+                    catch (ClassCastException expected) { System.out.println("wrong type"); }
+                }
+
+                static void catchNullReceiver(Class<?> type, Object value, String signal) {
+                    try { type.cast(value); }
+                    catch (NullPointerException expected) { System.out.println(signal); }
+                }
+
+                static void catchPropagated(Object value) {
+                    try { propagate(String.class, value); }
+                    catch (ClassCastException expected) { System.out.println("propagated"); }
+                }
+
+                public static void main(String[] args) {
+                    Object value = "value"; Class<?> absent = null;
+                    System.out.println(String.class.cast(value) == value);
+                    System.out.println(String.class.cast(null) == null);
+                    catchWrongType(new Object());
+                    System.out.println(String.class.cast(value) == value);
+                    catchNullReceiver(absent, value, "null receiver");
+                    catchNullReceiver(absent, null, "null receiver and value");
+                    catchPropagated(new Object());
+                    System.out.println(propagate(String.class, value) == value);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun run = run(tempDir, "build", project.toString());
+
+        assertThat(run.exitCode()).as(run.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/class-cast").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            wrong type
+            true
+            null receiver
+            null receiver and value
+            propagated
+            true
+            """);
+    }
+
+    @Test
     void objectArrayGetClassNameBuildsAndMatchesJvmOutput() throws Exception {
         final Path project = project("object-array-get-class-name");
         writeJava(project, "com.acme.Main", """

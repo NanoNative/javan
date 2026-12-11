@@ -2995,6 +2995,11 @@ public final class JdkCallSupport {
                 "java/lang/Error"
             );
         }
+        if ("java/lang/Class".equals(methodRef.owner())
+            && "cast".equals(methodRef.name())
+            && "(Ljava/lang/Object;)Ljava/lang/Object;".equals(methodRef.descriptor())) {
+            return List.of("java/lang/NullPointerException", "java/lang/ClassCastException");
+        }
         if ("java/lang/Enum".equals(methodRef.owner()) && "valueOf".equals(methodRef.name())
             && "(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;".equals(methodRef.descriptor())) {
             return List.of("java/lang/Error");
