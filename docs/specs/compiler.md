@@ -536,6 +536,9 @@ transport `ArrayStoreException` through supported handler shapes. Null values, e
 types, retained application subtypes and interfaces, compatible nested arrays, and `Object[]`
 stores remain accepted. Opaque platform or legacy component and value types without canonical
 metadata retain the previous unchecked boundary to avoid rejecting valid stores.
+Supported javac catch-all `finally` handlers may directly protect these checked reference stores
+and modeled `Number` or `Number[]` checkcasts. Cleanup runs before the original pending exception
+continues to a typed caller or the native boundary.
 `System.arraycopy` checks null operands, tracked array operands, primitive/reference compatibility
 and primitive component identity before checking ranges. Reference copies use the same modeled
 component compatibility as array stores, stop at the first incompatible value, preserve the valid

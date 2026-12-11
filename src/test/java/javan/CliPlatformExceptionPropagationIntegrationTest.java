@@ -162,6 +162,202 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void numberCheckcastsRunFinallyBeforeReturningOrPropagating() throws Exception {
+        final Path project = project("number-array-checkcast-finally");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            import java.util.concurrent.atomic.AtomicInteger;
+
+            public final class Main {
+                private static int cleanups;
+
+                private Main() {
+                }
+
+                private static Number[] castWithCleanup(final Object value) {
+                    try {
+                        return (Number[]) value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static Number castNumberWithCleanup(final Object value) {
+                    try {
+                        return (Number) value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static Number[] caller(final Object value) {
+                    return castWithCleanup(value);
+                }
+
+                private static void scalar() {
+                    final Integer scalar = Integer.valueOf(13);
+                    System.out.println(castNumberWithCleanup(scalar) == scalar);
+                    System.out.println(cleanups);
+                    final Object invalid = Boolean.TRUE;
+                    try {
+                        castNumberWithCleanup(invalid);
+                    } catch (final ClassCastException expected) {
+                        System.out.println("number");
+                    }
+                    System.out.println(cleanups);
+                }
+
+                private static void array() {
+                    final Integer[] first = new Integer[] { 17 };
+                    System.out.println(caller(first) == first);
+                    System.out.println(cleanups);
+                    final Object invalid = new String[1];
+                    try {
+                        caller(invalid);
+                    } catch (final ClassCastException expected) {
+                        System.out.println("cast");
+                    }
+                    System.out.println(cleanups);
+                    System.out.println(caller(null) == null);
+                    final AtomicInteger[] after = new AtomicInteger[] { new AtomicInteger(23) };
+                    System.out.println(caller(after) == after);
+                    System.out.println(caller(after)[0].intValue());
+                    System.out.println(cleanups);
+                }
+
+                public static void main(final String[] args) {
+                    scalar();
+                    array();
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            1
+            number
+            2
+            true
+            3
+            cast
+            4
+            true
+            true
+            23
+            7
+            """);
+    }
+
+    @Test
+    void objectArrayStoreRunsFinallyBeforeReturningOrPropagating() throws Exception {
+        final Path project = project("object-array-store-finally");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int cleanups;
+
+                private Main() {
+                }
+
+                private static void writeWithCleanup(
+                    final Object[] target,
+                    final int index,
+                    final Object value
+                ) {
+                    try {
+                        target[index] = value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final Object[] target = new Integer[1];
+                    writeWithCleanup(target, 0, Integer.valueOf(25));
+                    System.out.println(target[0]);
+                    System.out.println(cleanups);
+                    try {
+                        writeWithCleanup(target, 0, "wrong");
+                    } catch (final ArrayStoreException expected) {
+                        System.out.println("type");
+                    }
+                    System.out.println(target[0]);
+                    System.out.println(cleanups);
+                    try {
+                        writeWithCleanup(null, 0, Integer.valueOf(31));
+                    } catch (final NullPointerException expected) {
+                        System.out.println("null");
+                    }
+                    try {
+                        writeWithCleanup(target, 1, Integer.valueOf(31));
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("bounds");
+                    }
+                    System.out.println(target[0]);
+                    writeWithCleanup(target, 0, Integer.valueOf(31));
+                    System.out.println(target[0]);
+                    System.out.println(cleanups);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            25
+            1
+            type
+            25
+            2
+            null
+            bounds
+            25
+            31
+            5
+            """);
+    }
+
+    @Test
+    void finallyDoesNotBroadenOtherCheckedCastTargets() throws Exception {
+        final Path project = project("string-checkcast-finally-unsupported");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static String castWithCleanup(final Object value) {
+                    try {
+                        return (String) value;
+                    } finally {
+                        System.out.println("cleanup");
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(castWithCleanup(args));
+                }
+            }
+            """);
+
+        final CliRun check = run(tempDir, "check", project.toString());
+        assertThat(check.exitCode()).isEqualTo(2);
+        assertThat(check.stderr()).contains(
+            "JAVAN014",
+            "castWithCleanup(Ljava/lang/Object;)Ljava/lang/String;"
+        );
+    }
+
+    @Test
     void uncaughtNumberArrayCheckcastFailsAtNativeBoundary() throws Exception {
         final Path project = project("number-array-checkcast-uncaught");
         writeJava(project, "com.acme.Main", """
