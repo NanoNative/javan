@@ -536,6 +536,10 @@ transport null-receiver `NullPointerException`. Boxed primitive value methods al
 null receiver as `NullPointerException`, including compiler-generated unboxing.
 Multi-dimensional array allocation evaluates every dimension before allocation, checks negative
 sizes in order, and supports partially allocated arrays and concurrent garbage collection.
+Reference array loads evaluate the array before the index, preserve successful object identity and
+null elements, and transport `NullPointerException` or `ArrayIndexOutOfBoundsException` through
+supported handlers and generated callers. The index is evaluated even when the array is null, and
+null receiver failure takes precedence over an invalid index.
 Reference array stores check a null receiver and bounds before component compatibility. For array
 components and values represented by the canonical runtime class metadata, incompatible stores
 transport `ArrayStoreException` through supported handler shapes. Null values, exact component

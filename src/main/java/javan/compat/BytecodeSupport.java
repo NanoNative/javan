@@ -109,6 +109,18 @@ public final class BytecodeSupport {
     }
 
     /**
+     * Returns the platform exceptions that an object array load can transport.
+     *
+     * @return ordered throwable internal names for {@code aaload}
+     */
+    public static List<String> objectArrayLoadThrowableTypes() {
+        return List.of(
+            "java/lang/NullPointerException",
+            "java/lang/ArrayIndexOutOfBoundsException"
+        );
+    }
+
+    /**
      * Returns the platform exceptions that an object array store can transport.
      *
      * @return ordered throwable internal names for {@code aastore}

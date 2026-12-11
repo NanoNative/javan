@@ -5136,7 +5136,10 @@ final class BytecodeToIRTest {
             plain(8, 176, "areturn")
         ));
 
-        assertThat(function.locals()).containsExactly(new IrLocal(IrType.OBJECT, "object0"));
+        assertThat(function.locals()).containsExactly(
+            new IrLocal(IrType.OBJECT, "object0"),
+            new IrLocal(IrType.OBJECT, "object1")
+        );
         assertThat(function.instructions()).containsExactly(
             IrInstruction.assignObject("object0", IrExpression.objectArrayAllocation(IrExpression.intLiteral(1), "[Ljava.lang.String;")),
             IrInstruction.assignArrayObject(
@@ -5154,7 +5157,24 @@ final class BytecodeToIRTest {
             ),
             IrInstruction.propagatePending(),
             IrInstruction.label("label_pending_continue_5"),
-            IrInstruction.returnObject(IrExpression.objectArrayLoad(IrExpression.objectLocal("object0"), IrExpression.intLiteral(0)))
+            IrInstruction.assignObject(
+                "object1",
+                IrExpression.objectCall(
+                    "javan_object_array_get_pending",
+                    List.of(IrExpression.objectLocal("object0"), IrExpression.intLiteral(0))
+                )
+            ),
+            IrInstruction.branchIf(
+                "label_pending_continue_7",
+                IrExpression.intComparison(
+                    "==",
+                    IrExpression.intCall("javan_pending_has", List.of()),
+                    IrExpression.intLiteral(0)
+                )
+            ),
+            IrInstruction.propagatePending(),
+            IrInstruction.label("label_pending_continue_7"),
+            IrInstruction.returnObject(IrExpression.objectLocal("object1"))
         );
     }
 

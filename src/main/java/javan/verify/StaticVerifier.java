@@ -3365,7 +3365,12 @@ public final class StaticVerifier {
 
     private static boolean supportedProtectedOpcode(final Instruction instruction, final String catchType) {
         if (BytecodeSupport.isArrayAllocation(instruction.opcode())) return true;
-        if (instruction.opcode() == 83) return supportedArrayStoreThrowable(catchType);
+        if (instruction.opcode() == 50) {
+            return supportedArrayThrowable(BytecodeSupport.objectArrayLoadThrowableTypes(), catchType);
+        }
+        if (instruction.opcode() == 83) {
+            return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
+        }
         return supportedCheckcastThrowable(instruction, catchType);
     }
 
@@ -3373,12 +3378,20 @@ public final class StaticVerifier {
         if (BytecodeSupport.isArrayAllocation(instruction.opcode())) {
             return JdkCallSupport.isPlatformThrowableAssignable("java/lang/NegativeArraySizeException", catchType);
         }
-        if (instruction.opcode() == 83) return supportedArrayStoreThrowable(catchType);
+        if (instruction.opcode() == 50) {
+            return supportedArrayThrowable(BytecodeSupport.objectArrayLoadThrowableTypes(), catchType);
+        }
+        if (instruction.opcode() == 83) {
+            return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
+        }
         return supportedCheckcastThrowable(instruction, catchType);
     }
 
-    private static boolean supportedArrayStoreThrowable(final String catchType) {
-        for (final String throwableType : BytecodeSupport.objectArrayStoreThrowableTypes()) {
+    private static boolean supportedArrayThrowable(
+        final List<String> throwableTypes,
+        final String catchType
+    ) {
+        for (final String throwableType : throwableTypes) {
             if (JdkCallSupport.isPlatformThrowableAssignable(throwableType, catchType)) {
                 return true;
             }
@@ -3908,6 +3921,13 @@ public final class StaticVerifier {
                     "java/lang/ClassCastException"
                 )) {
                 result.add("java/lang/ClassCastException");
+            }
+            if (instruction.opcode() == 50) {
+                for (final String type : BytecodeSupport.objectArrayLoadThrowableTypes()) {
+                    if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
             }
             if (instruction.opcode() == 83) {
                 for (final String type : BytecodeSupport.objectArrayStoreThrowableTypes()) {
@@ -4493,7 +4513,8 @@ public final class StaticVerifier {
                 && !supportedApplicationThrowableInstruction(classes, instruction)
                 && !supportedGeneratedThrowableCall(classes, instruction)
                 && !supportedTransportedThrowableCall(classes, instruction, "java/lang/Throwable")
-                && !(instruction.opcode() == 83 && supportedArrayStoreThrowable("java/lang/Throwable"))
+                && !(instruction.opcode() == 83 && supportedArrayThrowable(
+                    BytecodeSupport.objectArrayStoreThrowableTypes(), "java/lang/Throwable"))
                 && !(instruction.className().isPresent()
                     && JdkCallSupport.isThrowingRuntimeCheckcastTarget(instruction.className().orElseThrow())
                     && supportedCheckcastThrowable(instruction, "java/lang/Throwable"))

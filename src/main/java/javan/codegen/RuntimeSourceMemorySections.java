@@ -10183,6 +10183,33 @@ final class RuntimeSourceMemorySections {
             return values->values[index];
         }
 
+        static void javan_object_array_load_throw(const char* throwable_type) {
+            JavanSourceContext* source = javan_source_context_top;
+            javan_pending_throw(
+                throwable_type,
+                NULL,
+                source == NULL ? NULL : source->class_name,
+                source == NULL ? NULL : source->method,
+                source == NULL ? NULL : source->file,
+                source == NULL ? -1 : source->line,
+                source == NULL ? -1 : source->bytecode_offset,
+                source == NULL ? NULL : source->source_line
+            );
+        }
+
+        void* javan_object_array_get_pending(void* array, int index) {
+            if (array == NULL) {
+                javan_object_array_load_throw("java/lang/NullPointerException");
+                return NULL;
+            }
+            javan_object_array* values = (javan_object_array*) array;
+            if (index < 0 || index >= values->length) {
+                javan_object_array_load_throw("java/lang/ArrayIndexOutOfBoundsException");
+                return NULL;
+            }
+            return values->values[index];
+        }
+
         static int javan_array_descriptor_valid(const char* descriptor) {
             if (descriptor == NULL || descriptor[0] != '[') {
                 return 0;

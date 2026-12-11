@@ -326,6 +326,196 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void objectArrayLoadsPreserveEvaluationOrderAndTransportFailures() throws Exception {
+        final Path project = project("object-array-load-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int completed;
+                private static int laterEffects;
+                private static int sequence;
+
+                private Main() {
+                }
+
+                private static Object load(final Object[] values, final int index) {
+                    return values[index];
+                }
+
+                private static Object caller(final Object[] values, final int index) {
+                    final Object value = load(values, index);
+                    completed++;
+                    return value;
+                }
+
+                private static Object caughtNull(final Object[] values, final int index) {
+                    try {
+                        return caller(values, index);
+                    } catch (final NullPointerException expected) {
+                        return "null";
+                    }
+                }
+
+                private static Object caughtBounds(final Object[] values, final int index) {
+                    try {
+                        return caller(values, index);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return "bounds";
+                    }
+                }
+
+                private static Object[] orderedArray(final Object[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static int orderedIndex(final int index) {
+                    sequence = sequence * 10 + 2;
+                    return index;
+                }
+
+                private static Object orderedLoad(final Object[] values, final int index) {
+                    return orderedArray(values)[orderedIndex(index)];
+                }
+
+                private static void discardedLoad(final Object[] values, final int index) {
+                    final Object ignored = values[index];
+                    completed++;
+                }
+
+                private static boolean laterEffect() {
+                    laterEffects++;
+                    return true;
+                }
+
+                private static boolean largerExpression(final Object[] values, final int index) {
+                    return values[index] == null || laterEffect();
+                }
+
+                public static void main(final String[] args) {
+                    final String marker = "marker";
+                    final Object[] values = new Object[] { marker, null };
+                    System.out.println(load(values, 0) == marker);
+                    System.out.println(load(values, 1) == null);
+                    System.out.println(caughtNull(null, -1));
+                    System.out.println(completed);
+                    System.out.println(caughtBounds(values, -1));
+                    System.out.println(caughtBounds(values, 2));
+                    System.out.println(completed);
+
+                    sequence = 0;
+                    try {
+                        orderedLoad(null, 9);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("null:" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        orderedLoad(values, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("bounds:" + sequence);
+                    }
+
+                    try {
+                        discardedLoad(values, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("discarded");
+                    }
+                    System.out.println(completed);
+                    try {
+                        largerExpression(values, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("larger");
+                    }
+                    System.out.println(laterEffects);
+                    System.out.println(largerExpression(values, 0));
+                    System.out.println(laterEffects);
+                    System.out.println(largerExpression(values, 1));
+                    System.out.println(laterEffects);
+
+                    System.out.println(caughtBounds(values, 0));
+                    System.out.println(caughtBounds(values, 1) == null);
+                    System.out.println(completed);
+                    System.out.println(caughtBounds(values, 0));
+                    System.out.println(completed);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            null
+            0
+            bounds
+            bounds
+            0
+            null:12
+            bounds:12
+            discarded
+            0
+            larger
+            0
+            true
+            1
+            true
+            1
+            marker
+            true
+            2
+            marker
+            3
+            """);
+    }
+
+    @Test
+    void uncaughtObjectArrayLoadStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("object-array-load-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+
+                private Main() {
+                }
+
+                private static Object load(final Object[] values, final int index) {
+                    return values[index];
+                }
+
+                private static Object caller(final Object[] values, final int index) {
+                    final Object value = load(values, index);
+                    effects++;
+                    System.out.println("effect");
+                    return value;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    caller(new Object[1], 1);
+                    System.out.println("after:" + effects);
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "return values[index];"
+        );
+    }
+
+    @Test
     void stringAndBoxedCheckcastsRunFinallyBeforeReturningOrPropagating() throws Exception {
         final Path project = project("string-boxed-checkcast-finally");
         writeJava(project, "com.acme.Main", """

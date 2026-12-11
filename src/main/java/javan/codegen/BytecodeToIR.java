@@ -1081,6 +1081,13 @@ public final class BytecodeToIR {
                 && !caughtBy(classes, method, instruction.offset(), "java/lang/ClassCastException")) {
                 result.add("java/lang/ClassCastException");
             }
+            if (instruction.opcode() == 50) {
+                for (final String type : BytecodeSupport.objectArrayLoadThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.opcode() == 83) {
                 for (final String type : BytecodeSupport.objectArrayStoreThrowableTypes()) {
                     if (!caughtBy(classes, method, instruction.offset(), type)) {
@@ -1753,6 +1760,9 @@ public final class BytecodeToIR {
         final Map<Integer, StackValue> pendingExceptionHandlerStacks
     ) {
         final Set<String> possibleTypes = new LinkedHashSet<>();
+        if (bytecodeInstruction.opcode() == 50) {
+            possibleTypes.addAll(BytecodeSupport.objectArrayLoadThrowableTypes());
+        }
         if (bytecodeInstruction.opcode() == 83) {
             possibleTypes.addAll(BytecodeSupport.objectArrayStoreThrowableTypes());
         }
@@ -2311,7 +2321,7 @@ public final class BytecodeToIR {
                 loadShortArray(classFile, method, stack);
                 break;
             case 50:
-                loadObjectArray(classFile, method, stack);
+                loadObjectArray(classFile, method, instruction, instructions, stack, localDeclarations);
                 break;
             case 54:
                 storeInt(classFile, method, instructions, stack, locals, localDeclarations, unsigned(instruction.operands()[0]));
@@ -3411,11 +3421,34 @@ public final class BytecodeToIR {
     static void loadObjectArray(
         final ClassFile classFile,
         final MethodInfo method,
-        final List<StackValue> stack
+        final Instruction instruction,
+        final List<IrInstruction> instructions,
+        final List<StackValue> stack,
+        final Map<Integer, IrLocal> localDeclarations
     ) {
         final IrExpression index = popInt(classFile, method, stack);
-        final StackValue array = popObjectValue(classFile, method, firstInstruction(method), stack);
-        final IrExpression loaded = IrExpression.objectArrayLoad(stackValueExpression(array), index);
+        final StackValue array = popObjectValue(classFile, method, instruction, stack);
+        IrExpression arrayExpression = stackValueExpression(array);
+        if (!isRepeatableDuplicateExpression(arrayExpression, Map.of())) {
+            final String arrayLocal = BytecodeToIRDynamicSupport.newObjectLocal(localDeclarations);
+            instructions.add(IrInstruction.assignObject(arrayLocal, arrayExpression));
+            arrayExpression = IrExpression.objectLocal(arrayLocal);
+        }
+        IrExpression indexExpression = index;
+        if (!isRepeatableDuplicateExpression(indexExpression, Map.of())) {
+            final String indexLocal = BytecodeToIRDynamicSupport.newIntLocal(localDeclarations);
+            instructions.add(IrInstruction.assignInt(indexLocal, indexExpression));
+            indexExpression = IrExpression.intLocal(indexLocal);
+        }
+        final String resultLocal = BytecodeToIRDynamicSupport.newObjectLocal(localDeclarations);
+        instructions.add(IrInstruction.assignObject(
+            resultLocal,
+            IrExpression.objectCall(
+                "javan_object_array_get_pending",
+                List.of(arrayExpression, indexExpression)
+            )
+        ));
+        final IrExpression loaded = IrExpression.objectLocal(resultLocal);
         if (array.throwable().isPresent() && array.throwable().orElseThrow().arrayDepth() > 0) {
             final ThrowableValue element = array.throwable().orElseThrow();
             if (element.arrayDepth() == 1) {
