@@ -1567,6 +1567,8 @@ final class RuntimeSourceMemorySections {
         #define JAVAN_TYPE_JAVA_LANG_THREAD_LOCAL -1009
         #define JAVAN_TYPE_JAVA_LANG_INHERITABLE_THREAD_LOCAL -1017
         #define JAVAN_TYPE_JAVA_NIO_CHARSET_CHARSET -1018
+        #define JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER -1019
+        #define JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG -1020
         #define JAVAN_TYPE_JAVA_TIME_FORMAT_DATE_TIME_FORMATTER -1010
         #define JAVAN_TYPE_JAVA_TIME_FORMAT_DATE_TIME_FORMATTER_BUILDER -1011
         #define JAVAN_TYPE_JAVA_TIME_FORMAT_TEXT_STYLE -1012
@@ -2771,9 +2773,9 @@ final class RuntimeSourceMemorySections {
         typedef struct {
             int type_id;
             const char* binary_name;
-        } javan_boxed_class_entry;
+        } javan_platform_class_entry;
 
-        static const javan_boxed_class_entry javan_boxed_class_entries[] = {
+        static const javan_platform_class_entry javan_platform_class_entries[] = {
             {JAVAN_TYPE_JAVA_LANG_INTEGER, "java.lang.Integer"},
             {JAVAN_TYPE_JAVA_LANG_LONG, "java.lang.Long"},
             {JAVAN_TYPE_JAVA_LANG_FLOAT, "java.lang.Float"},
@@ -2781,7 +2783,9 @@ final class RuntimeSourceMemorySections {
             {JAVAN_TYPE_JAVA_LANG_BOOLEAN, "java.lang.Boolean"},
             {JAVAN_TYPE_JAVA_LANG_BYTE, "java.lang.Byte"},
             {JAVAN_TYPE_JAVA_LANG_SHORT, "java.lang.Short"},
-            {JAVAN_TYPE_JAVA_LANG_CHARACTER, "java.lang.Character"}
+            {JAVAN_TYPE_JAVA_LANG_CHARACTER, "java.lang.Character"},
+            {JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER, "java.util.concurrent.atomic.AtomicInteger"},
+            {JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG, "java.util.concurrent.atomic.AtomicLong"}
         };
 
         """;
@@ -3796,7 +3800,7 @@ final class RuntimeSourceMemorySections {
         static int javan_runtime_class_valid_exact_type_id(int exact_type_id) {
             return exact_type_id >= 0
                 || (exact_type_id <= JAVAN_TYPE_JAVA_LANG_INTEGER
-                    && exact_type_id >= JAVAN_TYPE_JAVA_NIO_CHARSET_CHARSET)
+                    && exact_type_id >= JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG)
                 || exact_type_id == JAVAN_CLASS_EXACT_NUMBER
                 || (exact_type_id >= JAVAN_CLASS_EXACT_PRIMITIVE_VOID
                     && exact_type_id <= JAVAN_CLASS_EXACT_STRING);
@@ -4247,10 +4251,10 @@ final class RuntimeSourceMemorySections {
             if (strcmp(binary_name, "java.util.HashMap") == 0) {
                 return JAVAN_CLASS_EXACT_HASH_MAP;
             }
-            const unsigned long boxed_count = sizeof(javan_boxed_class_entries) / sizeof(javan_boxed_class_entries[0]);
-            for (unsigned long index = 0; index < boxed_count; index++) {
-                if (strcmp(binary_name, javan_boxed_class_entries[index].binary_name) == 0) {
-                    return javan_boxed_class_entries[index].type_id;
+            const unsigned long platform_count = sizeof(javan_platform_class_entries) / sizeof(javan_platform_class_entries[0]);
+            for (unsigned long index = 0; index < platform_count; index++) {
+                if (strcmp(binary_name, javan_platform_class_entries[index].binary_name) == 0) {
+                    return javan_platform_class_entries[index].type_id;
                 }
             }
             if (strcmp(binary_name, "boolean") == 0) {
@@ -4642,6 +4646,16 @@ final class RuntimeSourceMemorySections {
             return NULL;
         }
 
+        static int javan_runtime_class_type_id_for_runtime_kind(int runtime_kind) {
+            if (runtime_kind == JAVAN_RUNTIME_KIND_ATOMIC_INTEGER) {
+                return JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER;
+            }
+            if (runtime_kind == JAVAN_RUNTIME_KIND_ATOMIC_LONG) {
+                return JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG;
+            }
+            return 0;
+        }
+
         static int javan_runtime_class_accepts_type_id(javan_runtime_class_state* state, int type_id) {
             if (state == NULL || type_id == 0) {
                 return 0;
@@ -4655,7 +4669,9 @@ final class RuntimeSourceMemorySections {
                     || type_id == JAVAN_TYPE_JAVA_LANG_INTEGER
                     || type_id == JAVAN_TYPE_JAVA_LANG_LONG
                     || type_id == JAVAN_TYPE_JAVA_LANG_FLOAT
-                    || type_id == JAVAN_TYPE_JAVA_LANG_DOUBLE)) {
+                    || type_id == JAVAN_TYPE_JAVA_LANG_DOUBLE
+                    || type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER
+                    || type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG)) {
                 return 1;
             }
             for (int index = 0; index < state->assignable_count; index++) {
@@ -4698,6 +4714,12 @@ final class RuntimeSourceMemorySections {
             }
             javan_allocation_metadata snapshot;
             int found = javan_find_allocation(object_value, &snapshot);
+            int runtime_type_id = found != 0
+                ? javan_runtime_class_type_id_for_runtime_kind(snapshot.runtime_kind)
+                : 0;
+            if (runtime_type_id != 0 && javan_runtime_class_accepts_type_id(state, runtime_type_id) != 0) {
+                return 1;
+            }
             if (found != 0 && snapshot.runtime_kind == JAVAN_RUNTIME_KIND_FIELD) {
                 if (strcmp(state->binary_name, "java.lang.reflect.Field") == 0
                     || strcmp(state->binary_name, "java.lang.reflect.AccessibleObject") == 0
@@ -4901,7 +4923,12 @@ final class RuntimeSourceMemorySections {
                 binary_name[index] = '\\0';
                 return javan_runtime_class_from_binary_name(binary_name);
             }
-            int type_id = javan_registered_type_id(value);
+            int type_id = found != 0
+                ? javan_runtime_class_type_id_for_runtime_kind(snapshot.runtime_kind)
+                : 0;
+            if (type_id == 0) {
+                type_id = javan_registered_type_id(value);
+            }
             if (type_id > 0) {
                 JavanTypeDescriptor* descriptor = javan_type_descriptor_for(type_id);
                 if (descriptor != NULL && descriptor->name != NULL) {
@@ -4921,11 +4948,11 @@ final class RuntimeSourceMemorySections {
             if (found != 0 && snapshot.runtime_kind == JAVAN_RUNTIME_KIND_OBJECT_MAP) {
                 return javan_runtime_class_literal("java.util.HashMap", JAVAN_CLASS_EXACT_HASH_MAP, 0, 0, 0);
             }
-            const unsigned long boxed_count = sizeof(javan_boxed_class_entries) / sizeof(javan_boxed_class_entries[0]);
-            for (unsigned long index = 0; index < boxed_count; index++) {
-                if (type_id == javan_boxed_class_entries[index].type_id) {
+            const unsigned long platform_count = sizeof(javan_platform_class_entries) / sizeof(javan_platform_class_entries[0]);
+            for (unsigned long index = 0; index < platform_count; index++) {
+                if (type_id == javan_platform_class_entries[index].type_id) {
                     return javan_runtime_class_literal(
-                        javan_boxed_class_entries[index].binary_name,
+                        javan_platform_class_entries[index].binary_name,
                         type_id,
                         0,
                         0,

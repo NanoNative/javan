@@ -75,6 +75,8 @@ public final class BytecodeToIR {
     static final int TYPE_JAVA_LANG_BYTE = -1015;
     static final int TYPE_JAVA_LANG_SHORT = -1016;
     static final int TYPE_JAVA_LANG_CHARACTER = -1014;
+    static final int TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER = -1019;
+    static final int TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG = -1020;
     static final int CLASS_EXACT_STRING = -2001;
     static final int CLASS_EXACT_OBJECT = -2002;
     static final int CLASS_EXACT_CLASS = -2003;

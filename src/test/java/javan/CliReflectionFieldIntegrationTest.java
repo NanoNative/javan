@@ -846,6 +846,54 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void assignsAtomicNumbersThroughCanonicalNumberTypeIdentity() throws Exception {
+        final Path project = project("reflection-field-set-atomic-number");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import java.lang.reflect.Field;
+            import java.util.concurrent.atomic.AtomicBoolean;
+            import java.util.concurrent.atomic.AtomicInteger;
+            import java.util.concurrent.atomic.AtomicLong;
+            public final class Main {
+                public static final class Model { public Number value; public int primitive; }
+                static void rejectPrimitive(Field field, Model model, Object value) throws Exception {
+                    try { field.set(model, value); }
+                    catch (IllegalArgumentException expected) { System.out.println("primitive"); }
+                }
+                public static void main(String[] args) throws Exception {
+                    Model model = new Model(); Field field = Model.class.getDeclaredField("value");
+                    Field primitive = Model.class.getDeclaredField("primitive");
+                    AtomicInteger integer = new AtomicInteger(3); AtomicLong wide = new AtomicLong(4L);
+                    Object integerObject = integer; Object wideObject = wide; Object flag = new AtomicBoolean(true);
+                    if (!(integerObject instanceof Number) || !(wideObject instanceof Number)
+                        || !Number.class.isInstance(integerObject) || !Number.class.isInstance(wideObject)
+                        || !Number.class.isAssignableFrom(AtomicInteger.class)
+                        || !Number.class.isAssignableFrom(AtomicLong.class)
+                        || integer.getClass() != AtomicInteger.class || wide.getClass() != AtomicLong.class
+                        || Number.class.isInstance(flag)
+                        || Number.class.isAssignableFrom(AtomicBoolean.class)) throw new AssertionError();
+                    field.set(model, integer);
+                    if (model.value != integer || field.get(model) != integer || integer.incrementAndGet() != 4)
+                        throw new AssertionError();
+                    field.set(model, wide);
+                    if (model.value != wide || field.get(model) != wide || wide.incrementAndGet() != 5L)
+                        throw new AssertionError();
+                    rejectPrimitive(primitive, model, integer);
+                    if (model.primitive != 0 || integer.get() != 4 || wide.get() != 5L) throw new AssertionError();
+                    System.out.println("ok");
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project,
+            List.of(project.resolve(".javan/bin/reflection-field-set-atomic-number").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("primitive\nok\n");
+    }
+
+    @Test
     void assignsNumericWrapperArraysToNumberArrayFieldsAndMatchesClassSemantics() throws Exception {
         final Path project = project("reflection-field-set-number-array");
         writeJava(project, "com.acme.Main", """

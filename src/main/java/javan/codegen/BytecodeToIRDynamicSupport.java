@@ -1652,6 +1652,30 @@ final class BytecodeToIRDynamicSupport {
                 )
             );
         }
+        if ("java/util/concurrent/atomic/AtomicInteger".equals(jvmName)) {
+            return IrExpression.objectCall(
+                "javan_runtime_class_literal",
+                List.of(
+                    IrExpression.stringLiteral(binaryClassName(jvmName)),
+                    IrExpression.intLiteral(BytecodeToIR.TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER),
+                    IrExpression.intLiteral(0),
+                    IrExpression.intLiteral(0),
+                    IrExpression.intLiteral(0)
+                )
+            );
+        }
+        if ("java/util/concurrent/atomic/AtomicLong".equals(jvmName)) {
+            return IrExpression.objectCall(
+                "javan_runtime_class_literal",
+                List.of(
+                    IrExpression.stringLiteral(binaryClassName(jvmName)),
+                    IrExpression.intLiteral(BytecodeToIR.TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG),
+                    IrExpression.intLiteral(0),
+                    IrExpression.intLiteral(0),
+                    IrExpression.intLiteral(0)
+                )
+            );
+        }
         final Optional<Integer> wrapperTypeId = platformWrapperTypeId(jvmName);
         if (wrapperTypeId.isPresent()) {
             return IrExpression.objectCall(
