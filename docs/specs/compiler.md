@@ -160,6 +160,10 @@ until modeled.
 `Field.setBoolean` writes selected, non-volatile, non-final application `boolean` fields with the
 same access, target and initialization rules. Other types, volatile and final fields raise
 `UnsupportedOperationException` until modeled.
+`Field.setByte` writes selected, non-volatile, non-final application `byte`, `short`, `int`, `long`,
+`float` and `double` fields with Java's widening conversion and the same access, target and
+initialization rules. Incompatible selected field types raise `IllegalArgumentException`, matching
+the Java API. Volatile and final fields raise `UnsupportedOperationException` until modeled.
 `Field.getByte`, `getShort` and `getChar` read selected non-volatile application fields with Java's
 widening rules: byte; byte or short; and char respectively. They use the same access, target and
 initialization rules. Volatile and incompatible fields raise `UnsupportedOperationException` until

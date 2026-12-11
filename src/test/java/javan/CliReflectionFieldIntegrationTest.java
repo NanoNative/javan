@@ -3392,5 +3392,148 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
         assertThat(result.stdout()).isEqualTo("type unsupported\nvolatile unsupported\nfinal unsupported\n");
     }
 
+    @Test
+    void writesByteFieldsWithWideningAndInitializesStaticOwners() throws Exception {
+        final Path project = project("reflection-field-set-byte");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            public final class Main {
+                public static final class StaticModel {
+                    static { System.out.println("initialized"); }
+                    public static byte value = 7;
+                }
+                public static final class Model {
+                    public byte small; public short medium; public int number;
+                    public long large; public float single; public double wide;
+                }
+                public static void main(String[] args) throws Exception {
+                    var shared = StaticModel.class.getDeclaredField("value");
+                    System.out.println("before"); shared.setByte(null, (byte) -128);
+                    System.out.println(StaticModel.value);
+                    Model model = new Model();
+                    Model.class.getDeclaredField("small").setByte(model, (byte) -128);
+                    Model.class.getDeclaredField("medium").setByte(model, (byte) -128);
+                    Model.class.getDeclaredField("number").setByte(model, (byte) -128);
+                    Model.class.getDeclaredField("large").setByte(model, (byte) -128);
+                    Model.class.getDeclaredField("single").setByte(model, (byte) -128);
+                    Model.class.getDeclaredField("wide").setByte(model, (byte) -128);
+                    System.out.println(model.small); System.out.println(model.medium);
+                    System.out.println(model.number); System.out.println(model.large);
+                    System.out.println(model.single); System.out.println(model.wide);
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-byte").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected)
+            .isEqualTo("before\ninitialized\n-128\n-128\n-128\n-128\n-128\n-128.0\n-128.0\n");
+    }
+
+    @Test
+    void checksByteFieldWriteReceiverAndAccess() throws Exception {
+        final Path project = project("reflection-field-set-byte-access");
+        writeJava(project, "com.other.Model", """
+            package com.other;
+            public class Model { public byte value; private byte secret; }
+            """);
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import com.other.Model;
+            import java.lang.reflect.Field;
+            public final class Main {
+                public static void main(String[] args) throws Exception {
+                    Field value = Model.class.getDeclaredField("value"), secret = Model.class.getDeclaredField("secret");
+                    Object wrong = new Object(); Model model = new Model();
+                    try { value.setByte(null, (byte) 1); } catch (NullPointerException e) { System.out.println("null"); }
+                    try { value.setByte(wrong, (byte) 1); } catch (IllegalArgumentException e) { System.out.println("wrong"); }
+                    try { secret.setByte(model, (byte) 1); } catch (IllegalAccessException e) { System.out.println("denied"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-byte-access").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("null\nwrong\ndenied\n");
+    }
+
+    @Test
+    void rejectsIncompatibleByteFieldTypesLikeJvm() throws Exception {
+        final Path project = project("reflection-field-set-byte-incompatible");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            public final class Main {
+                public static final class Model { public char letter; }
+                public static void main(String[] args) throws Exception {
+                    Model model = new Model(); var letter = Model.class.getDeclaredField("letter");
+                    try { letter.setByte(model, (byte) 65); }
+                    catch (IllegalArgumentException expected) { System.out.println("incompatible"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-byte-incompatible").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("incompatible\n");
+    }
+
+    @Test
+    void initializesIncompatibleStaticByteTargetsBeforeTypeFailure() throws Exception {
+        final Path project = project("reflection-static-set-byte-incompatible-initializer-failure");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            public final class Main {
+                public static final class Model {
+                    public static String value = fail();
+                    static String fail() { throw new IllegalStateException(); }
+                }
+                public static void main(String[] args) throws Exception {
+                    var value = Model.class.getDeclaredField("value");
+                    try { value.setByte(null, (byte) 1); }
+                    catch (ExceptionInInitializerError expected) { System.out.println("first"); }
+                    try { value.setByte(null, (byte) 1); }
+                    catch (NoClassDefFoundError expected) { System.out.println("second"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project,
+            List.of(project.resolve(".javan/bin/reflection-static-set-byte-incompatible-initializer-failure").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("first\nsecond\n");
+    }
+
+    @Test
+    void rejectsUnsupportedByteFieldWritesExplicitly() throws Exception {
+        final Path project = project("reflection-field-set-byte-unsupported");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            public final class Main {
+                public static final class Model { public volatile byte changing; public final byte fixed = 1; }
+                public static void main(String[] args) throws Exception {
+                    Model model = new Model(); var changing = Model.class.getDeclaredField("changing");
+                    var fixed = Model.class.getDeclaredField("fixed");
+                    try { changing.setByte(model, (byte) 2); }
+                    catch (UnsupportedOperationException expected) { System.out.println("volatile unsupported"); }
+                    try { fixed.setByte(model, (byte) 2); }
+                    catch (UnsupportedOperationException expected) { System.out.println("final unsupported"); }
+                }
+            }
+            """);
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-byte-unsupported").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo("volatile unsupported\nfinal unsupported\n");
+    }
+
 
 }

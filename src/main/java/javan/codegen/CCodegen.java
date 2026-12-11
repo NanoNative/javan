@@ -242,6 +242,9 @@ public final class CCodegen {
         if (features.fieldSetBoolean()) {
             emitFieldPrimitiveAccessHelper(program, c, "set_boolean");
         }
+        if (features.fieldSetByte()) {
+            emitFieldPrimitiveAccessHelper(program, c, "set_byte");
+        }
         if (features.fieldSetLong()) {
             emitFieldPrimitiveAccessHelper(program, c, "set_long");
         }
@@ -464,6 +467,9 @@ public final class CCodegen {
         if (features.fieldSetBoolean()) {
             header.append("int javan_generated_field_set_boolean(void* field, void* target, void* caller, void* caller_nest, int new_value);\n");
         }
+        if (features.fieldSetByte()) {
+            header.append("int javan_generated_field_set_byte(void* field, void* target, void* caller, void* caller_nest, int new_value);\n");
+        }
         if (features.fieldSetLong()) {
             header.append("int javan_generated_field_set_long(void* field, void* target, void* caller, void* caller_nest, long long new_value);\n");
         }
@@ -580,6 +586,9 @@ public final class CCodegen {
         }
         if (features.fieldSetBoolean()) {
             emitFieldPrimitiveAccessHelper(program, core, "set_boolean");
+        }
+        if (features.fieldSetByte()) {
+            emitFieldPrimitiveAccessHelper(program, core, "set_byte");
         }
         if (features.fieldSetLong()) {
             emitFieldPrimitiveAccessHelper(program, core, "set_long");
@@ -849,6 +858,9 @@ public final class CCodegen {
         }
         if (features.fieldSetBoolean()) {
             emitFieldPrimitiveAccessHelper(program, c, "set_boolean");
+        }
+        if (features.fieldSetByte()) {
+            emitFieldPrimitiveAccessHelper(program, c, "set_byte");
         }
         if (features.fieldSetLong()) {
             emitFieldPrimitiveAccessHelper(program, c, "set_long");
@@ -2015,6 +2027,7 @@ public final class CCodegen {
         final boolean doubleValue = operation.endsWith("_double");
         final boolean floatValue = operation.endsWith("_float");
         final boolean booleanValue = operation.endsWith("_boolean");
+        final boolean byteValue = operation.endsWith("_byte");
         if (doubleValue && !write) c.append("JAVAN_PROGRAM_LINKAGE double javan_generated_field_");
         else if (floatValue && !write) c.append("JAVAN_PROGRAM_LINKAGE float javan_generated_field_");
         else c.append(wide && !write ? "JAVAN_PROGRAM_LINKAGE long long javan_generated_field_" : "JAVAN_PROGRAM_LINKAGE int javan_generated_field_");
@@ -2025,6 +2038,7 @@ public final class CCodegen {
         for (final IrReflectedClass owner : program.reflectedClasses()) {
             for (final IrFieldMetadata field : owner.declaredFields()) {
                 if (!(write ? booleanValue ? "Z".equals(field.descriptor())
+                    : byteValue ? true
                     : doubleValue ? "D".equals(field.descriptor())
                     : floatValue ? List.of("F", "D").contains(field.descriptor())
                     : wide ? List.of("J", "F", "D").contains(field.descriptor())
@@ -2067,7 +2081,11 @@ public final class CCodegen {
                     default -> value;
                 };
                 if (write) {
-                    c.append("        ").append(value).append(booleanValue ? " = (new_value & 1); return 0;\n    }\n" : " = new_value; return 0;\n    }\n");
+                    if (byteValue && !List.of("B", "S", "I", "J", "F", "D").contains(field.descriptor())) {
+                        c.append("        javan_pending_throw(\"java/lang/IllegalArgumentException\", NULL, NULL, NULL, NULL, -1, -1, NULL); return 0;\n    }\n");
+                    } else {
+                        c.append("        ").append(value).append(booleanValue ? " = (new_value & 1); return 0;\n    }\n" : " = new_value; return 0;\n    }\n");
+                    }
                 } else {
                     c.append("        return ").append(converted).append(";\n    }\n");
                 }
@@ -6409,6 +6427,10 @@ public final class CCodegen {
             return calls("javan_generated_field_set_boolean");
         }
 
+        private boolean fieldSetByte() {
+            return calls("javan_generated_field_set_byte");
+        }
+
         private boolean fieldSetLong() {
             return calls("javan_generated_field_set_long");
         }
@@ -6486,7 +6508,7 @@ public final class CCodegen {
         }
 
         private boolean classAssignability() {
-            return methodInvocation() || constructorInvocation() || fieldGetInt() || fieldGetBoolean() || fieldGetByte() || fieldGetShort() || fieldGetChar() || fieldGetLong() || fieldGetDouble() || fieldGetFloat() || fieldSetInt() || fieldSetBoolean() || fieldSetLong() || fieldSetDouble() || fieldSetFloat() || calls("javan_class_is_instance") || calls("javan_class_is_assignable_from")
+            return methodInvocation() || constructorInvocation() || fieldGetInt() || fieldGetBoolean() || fieldGetByte() || fieldGetShort() || fieldGetChar() || fieldGetLong() || fieldGetDouble() || fieldGetFloat() || fieldSetInt() || fieldSetBoolean() || fieldSetByte() || fieldSetLong() || fieldSetDouble() || fieldSetFloat() || calls("javan_class_is_instance") || calls("javan_class_is_assignable_from")
                 || calls("javan_class_cast") || calls("javan_method_can_access") || calls("javan_record_shape_validate");
         }
     }

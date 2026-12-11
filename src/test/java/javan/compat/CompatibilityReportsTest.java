@@ -155,6 +155,7 @@ final class CompatibilityReportsTest {
             "| `closed-world-getfloat-widening` | pass |",
             "| `closed-world-getboolean` | pass |",
             "| `closed-world-setboolean` | pass |",
+            "| `closed-world-setbyte-widening` | pass |",
             "| `closed-world-get-small-integral` | pass |",
             "| `static-long-constant-fields` | pass |",
             "| `static-small-integral-constant-fields` | pass |",
@@ -699,10 +700,10 @@ final class CompatibilityReportsTest {
             "A broad JDK-compatibility release must report:",
             "The first native release is scenario-bounded.",
             "not a release-completion percentage.",
-            "| support rows | 395 |",
-            "| pass rows | 393 |",
+            "| support rows | 396 |",
+            "| pass rows | 394 |",
             "| scoped rows | 2 |",
-            "| accounted rows | 393 |",
+            "| accounted rows | 394 |",
             "| unaccounted rows | 2 |"
         );
         assertThat(matrix).contains(
