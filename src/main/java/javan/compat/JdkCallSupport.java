@@ -467,7 +467,12 @@ public final class JdkCallSupport {
         intrinsic("Integer.toUnsignedString", "java/lang/Integer", "toUnsignedString", "(I)Ljava/lang/String;", "(II)Ljava/lang/String;"),
         runtime("Integer.toString.instance", "java/lang/Integer", "toString", "()Ljava/lang/String;"),
         runtime("Integer.valueOf", "java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;"),
+        runtime("Integer.byteValue", "java/lang/Integer", "byteValue", "()B"),
+        runtime("Integer.shortValue", "java/lang/Integer", "shortValue", "()S"),
         runtime("Integer.intValue", "java/lang/Integer", "intValue", "()I"),
+        runtime("Integer.longValue", "java/lang/Integer", "longValue", "()J"),
+        runtime("Integer.floatValue", "java/lang/Integer", "floatValue", "()F"),
+        runtime("Integer.doubleValue", "java/lang/Integer", "doubleValue", "()D"),
         runtime("Number.byteValue", "java/lang/Number", "byteValue", "()B"),
         runtime("Number.shortValue", "java/lang/Number", "shortValue", "()S"),
         runtime("Number.intValue", "java/lang/Number", "intValue", "()I"),
@@ -509,7 +514,12 @@ public final class JdkCallSupport {
         intrinsic("Long.toUnsignedString", "java/lang/Long", "toUnsignedString", "(J)Ljava/lang/String;", "(JI)Ljava/lang/String;"),
         runtime("Long.toString.instance", "java/lang/Long", "toString", "()Ljava/lang/String;"),
         runtime("Long.valueOf", "java/lang/Long", "valueOf", "(J)Ljava/lang/Long;"),
+        runtime("Long.byteValue", "java/lang/Long", "byteValue", "()B"),
+        runtime("Long.shortValue", "java/lang/Long", "shortValue", "()S"),
+        runtime("Long.intValue", "java/lang/Long", "intValue", "()I"),
         runtime("Long.longValue", "java/lang/Long", "longValue", "()J"),
+        runtime("Long.floatValue", "java/lang/Long", "floatValue", "()F"),
+        runtime("Long.doubleValue", "java/lang/Long", "doubleValue", "()D"),
         runtime(
             "Long.describeConstable",
             "java/lang/Long",
@@ -526,7 +536,12 @@ public final class JdkCallSupport {
         intrinsic("Float.toString", "java/lang/Float", "toString", "(F)Ljava/lang/String;"),
         runtime("Float.toString.instance", "java/lang/Float", "toString", "()Ljava/lang/String;"),
         runtime("Float.valueOf", "java/lang/Float", "valueOf", "(F)Ljava/lang/Float;"),
+        runtime("Float.byteValue", "java/lang/Float", "byteValue", "()B"),
+        runtime("Float.shortValue", "java/lang/Float", "shortValue", "()S"),
+        runtime("Float.intValue", "java/lang/Float", "intValue", "()I"),
+        runtime("Float.longValue", "java/lang/Float", "longValue", "()J"),
         runtime("Float.floatValue", "java/lang/Float", "floatValue", "()F"),
+        runtime("Float.doubleValue", "java/lang/Float", "doubleValue", "()D"),
         runtime("Float.isNaN.instance", "java/lang/Float", "isNaN", "()Z"),
         runtime("Float.isInfinite.instance", "java/lang/Float", "isInfinite", "()Z"),
         runtime(
@@ -555,6 +570,11 @@ public final class JdkCallSupport {
         intrinsic("Double.toString", "java/lang/Double", "toString", "(D)Ljava/lang/String;"),
         runtime("Double.toString.instance", "java/lang/Double", "toString", "()Ljava/lang/String;"),
         runtime("Double.valueOf", "java/lang/Double", "valueOf", "(D)Ljava/lang/Double;"),
+        runtime("Double.byteValue", "java/lang/Double", "byteValue", "()B"),
+        runtime("Double.shortValue", "java/lang/Double", "shortValue", "()S"),
+        runtime("Double.intValue", "java/lang/Double", "intValue", "()I"),
+        runtime("Double.longValue", "java/lang/Double", "longValue", "()J"),
+        runtime("Double.floatValue", "java/lang/Double", "floatValue", "()F"),
         runtime("Double.doubleValue", "java/lang/Double", "doubleValue", "()D"),
         runtime("Double.isNaN.instance", "java/lang/Double", "isNaN", "()Z"),
         runtime("Double.isInfinite.instance", "java/lang/Double", "isInfinite", "()Z"),
@@ -584,10 +604,20 @@ public final class JdkCallSupport {
         runtime("Byte.toString.instance", "java/lang/Byte", "toString", "()Ljava/lang/String;"),
         runtime("Byte.valueOf", "java/lang/Byte", "valueOf", "(B)Ljava/lang/Byte;"),
         runtime("Byte.byteValue", "java/lang/Byte", "byteValue", "()B"),
+        runtime("Byte.shortValue", "java/lang/Byte", "shortValue", "()S"),
+        runtime("Byte.intValue", "java/lang/Byte", "intValue", "()I"),
+        runtime("Byte.longValue", "java/lang/Byte", "longValue", "()J"),
+        runtime("Byte.floatValue", "java/lang/Byte", "floatValue", "()F"),
+        runtime("Byte.doubleValue", "java/lang/Byte", "doubleValue", "()D"),
         intrinsic("Short.toString", "java/lang/Short", "toString", "(S)Ljava/lang/String;"),
         runtime("Short.toString.instance", "java/lang/Short", "toString", "()Ljava/lang/String;"),
         runtime("Short.valueOf", "java/lang/Short", "valueOf", "(S)Ljava/lang/Short;"),
+        runtime("Short.byteValue", "java/lang/Short", "byteValue", "()B"),
         runtime("Short.shortValue", "java/lang/Short", "shortValue", "()S"),
+        runtime("Short.intValue", "java/lang/Short", "intValue", "()I"),
+        runtime("Short.longValue", "java/lang/Short", "longValue", "()J"),
+        runtime("Short.floatValue", "java/lang/Short", "floatValue", "()F"),
+        runtime("Short.doubleValue", "java/lang/Short", "doubleValue", "()D"),
         intrinsic("Character.toString", "java/lang/Character", "toString", "(C)Ljava/lang/String;", "(I)Ljava/lang/String;"),
         intrinsic("Character.codePointAt", "java/lang/Character", "codePointAt", "([CI)I", "([CII)I"),
         intrinsic("Character.codePointBefore", "java/lang/Character", "codePointBefore", "([CI)I", "([CII)I"),
@@ -2196,27 +2226,30 @@ public final class JdkCallSupport {
     public static boolean isBoxedPrimitiveValueAccess(final MethodRef methodRef) {
         return switch (methodRef.owner()) {
             case "java/lang/Boolean" -> "booleanValue".equals(methodRef.name()) && "()Z".equals(methodRef.descriptor());
-            case "java/lang/Byte" -> "byteValue".equals(methodRef.name()) && "()B".equals(methodRef.descriptor());
-            case "java/lang/Short" -> "shortValue".equals(methodRef.name()) && "()S".equals(methodRef.descriptor());
             case "java/lang/Character" -> "charValue".equals(methodRef.name()) && "()C".equals(methodRef.descriptor());
-            case "java/lang/Integer" -> "intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor());
-            case "java/lang/Number", "java/util/concurrent/atomic/AtomicInteger",
+            case "java/lang/Byte", "java/lang/Short", "java/lang/Integer", "java/lang/Long",
+                "java/lang/Float", "java/lang/Double", "java/lang/Number",
+                "java/util/concurrent/atomic/AtomicInteger",
                 "java/util/concurrent/atomic/AtomicLong" -> isNumberPrimitiveValueAccess(methodRef);
-            case "java/lang/Long" -> "longValue".equals(methodRef.name()) && "()J".equals(methodRef.descriptor());
-            case "java/lang/Float" -> "floatValue".equals(methodRef.name()) && "()F".equals(methodRef.descriptor());
-            case "java/lang/Double" -> "doubleValue".equals(methodRef.name()) && "()D".equals(methodRef.descriptor());
             default -> false;
         };
     }
 
     /**
-     * Identifies a supported Number conversion on Number or a directly modeled atomic owner.
+     * Identifies a supported Number conversion on a concrete numeric wrapper, Number or a directly
+     * modeled atomic owner.
      *
      * @param methodRef referenced JDK method
-     * @return whether the call uses the shared Number conversion runtime
+     * @return whether the owner and primitive conversion signature are supported
      */
     public static boolean isNumberPrimitiveValueAccess(final MethodRef methodRef) {
-        if (!("java/lang/Number".equals(methodRef.owner())
+        if (!("java/lang/Byte".equals(methodRef.owner())
+            || "java/lang/Short".equals(methodRef.owner())
+            || "java/lang/Integer".equals(methodRef.owner())
+            || "java/lang/Long".equals(methodRef.owner())
+            || "java/lang/Float".equals(methodRef.owner())
+            || "java/lang/Double".equals(methodRef.owner())
+            || "java/lang/Number".equals(methodRef.owner())
             || "java/util/concurrent/atomic/AtomicInteger".equals(methodRef.owner())
             || "java/util/concurrent/atomic/AtomicLong".equals(methodRef.owner()))) {
             return false;

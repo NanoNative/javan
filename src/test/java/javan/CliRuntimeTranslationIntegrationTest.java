@@ -9803,6 +9803,166 @@ final class CliRuntimeTranslationIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void directNumericWrapperConversionsBuildAndMatchJvmOutput() throws Exception {
+        final Path project = project("direct-numeric-wrapper-conversions");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int checks;
+                private static int passed;
+
+                private Main() {
+                }
+
+                private static void check(final boolean condition) {
+                    checks++;
+                    if (condition) passed++;
+                }
+
+                private static void byteConversions() {
+                    final Byte value = Byte.valueOf((byte) -127);
+                    check(value.byteValue() == -127);
+                    check(value.shortValue() == -127);
+                    check(value.intValue() == -127);
+                    check(value.longValue() == -127L);
+                    check(Float.floatToRawIntBits(value.floatValue()) == Float.floatToRawIntBits(-127.0f));
+                    check(Double.doubleToRawLongBits(value.doubleValue()) == Double.doubleToRawLongBits(-127.0d));
+                }
+
+                private static void shortConversions() {
+                    final Short value = Short.valueOf((short) -32768);
+                    check(value.byteValue() == 0);
+                    check(value.shortValue() == -32768);
+                    check(value.intValue() == -32768);
+                    check(value.longValue() == -32768L);
+                    check(Float.floatToRawIntBits(value.floatValue()) == Float.floatToRawIntBits(-32768.0f));
+                    check(Double.doubleToRawLongBits(value.doubleValue()) == Double.doubleToRawLongBits(-32768.0d));
+                }
+
+                private static void integerConversions() {
+                    final int expected = 0x7fff8081;
+                    final Integer value = Integer.valueOf(expected);
+                    check(value.byteValue() == (byte) expected);
+                    check(value.shortValue() == (short) expected);
+                    check(value.intValue() == expected);
+                    check(value.longValue() == (long) expected);
+                    check(Float.floatToRawIntBits(value.floatValue()) == Float.floatToRawIntBits((float) expected));
+                    check(Double.doubleToRawLongBits(value.doubleValue()) == Double.doubleToRawLongBits((double) expected));
+                }
+
+                private static void longConversions() {
+                    final long expected = 9007199254740993L;
+                    final Long value = Long.valueOf(expected);
+                    check(value.byteValue() == (byte) expected);
+                    check(value.shortValue() == (short) expected);
+                    check(value.intValue() == (int) expected);
+                    check(value.longValue() == expected);
+                    check(Float.floatToRawIntBits(value.floatValue()) == Float.floatToRawIntBits((float) expected));
+                    check(Double.doubleToRawLongBits(value.doubleValue()) == Double.doubleToRawLongBits((double) expected));
+                    final long midpoint = (1L << 60) + (1L << 36);
+                    check(Long.valueOf(midpoint + 1L).floatValue() > 0x1.0p60f);
+                }
+
+                private static void floatConversions() {
+                    final Float value = Float.valueOf(Float.POSITIVE_INFINITY);
+                    check(value.byteValue() == -1);
+                    check(value.shortValue() == -1);
+                    check(value.intValue() == Integer.MAX_VALUE);
+                    check(value.longValue() == Long.MAX_VALUE);
+                    check(value.floatValue() == Float.POSITIVE_INFINITY);
+                    check(value.doubleValue() == Double.POSITIVE_INFINITY);
+                    final Float nan = Float.valueOf(Float.NaN);
+                    check(nan.byteValue() == 0);
+                    check(nan.shortValue() == 0);
+                    check(nan.intValue() == 0);
+                    check(nan.longValue() == 0L);
+                    check(Float.isNaN(nan.floatValue()));
+                    check(Double.isNaN(nan.doubleValue()));
+                }
+
+                private static void doubleConversions() {
+                    final Double value = Double.valueOf(-0.0d);
+                    check(value.byteValue() == 0);
+                    check(value.shortValue() == 0);
+                    check(value.intValue() == 0);
+                    check(value.longValue() == 0L);
+                    check(Float.floatToRawIntBits(value.floatValue()) == Float.floatToRawIntBits(-0.0f));
+                    check(Double.doubleToRawLongBits(value.doubleValue()) == Double.doubleToRawLongBits(-0.0d));
+                    final Double negativeInfinity = Double.valueOf(Double.NEGATIVE_INFINITY);
+                    check(negativeInfinity.byteValue() == 0);
+                    check(negativeInfinity.shortValue() == 0);
+                    check(negativeInfinity.intValue() == Integer.MIN_VALUE);
+                    check(negativeInfinity.longValue() == Long.MIN_VALUE);
+                    check(negativeInfinity.floatValue() == Float.NEGATIVE_INFINITY);
+                    check(negativeInfinity.doubleValue() == Double.NEGATIVE_INFINITY);
+                }
+
+                private static void nullByte() {
+                    final Byte value = null;
+                    try { value.doubleValue(); check(false); }
+                    catch (final NullPointerException expected) { check(true); }
+                }
+
+                private static void nullShort() {
+                    final Short value = null;
+                    try { value.byteValue(); check(false); }
+                    catch (final NullPointerException expected) { check(true); }
+                }
+
+                private static void nullInteger() {
+                    final Integer value = null;
+                    try { value.longValue(); check(false); }
+                    catch (final NullPointerException expected) { check(true); }
+                }
+
+                private static void nullLong() {
+                    final Long value = null;
+                    try { value.floatValue(); check(false); }
+                    catch (final NullPointerException expected) { check(true); }
+                }
+
+                private static void nullFloat() {
+                    final Float value = null;
+                    try { value.intValue(); check(false); }
+                    catch (final NullPointerException expected) { check(true); }
+                }
+
+                private static void nullDouble() {
+                    final Double value = null;
+                    try { value.shortValue(); check(false); }
+                    catch (final NullPointerException expected) { check(true); }
+                }
+
+                public static void main(final String[] args) {
+                    byteConversions();
+                    shortConversions();
+                    integerConversions();
+                    longConversions();
+                    floatConversions();
+                    doubleConversions();
+                    nullByte();
+                    nullShort();
+                    nullInteger();
+                    nullLong();
+                    nullFloat();
+                    nullDouble();
+                    System.out.println(passed == checks);
+                    System.out.println(checks);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun run = run(tempDir, "build", project.toString());
+
+        assertThat(run.exitCode()).as(run.stderr()).isZero();
+        assertThat(process(project, List.of(project.resolve(".javan/bin/direct-numeric-wrapper-conversions").toString())).stdout())
+            .isEqualTo(jvmOutput)
+            .isEqualTo("true\n55\n");
+    }
+
+    @Test
     void directAtomicNumberConversionsBuildAndMatchJvmOutput() throws Exception {
         final Path project = project("direct-atomic-number-conversions");
         writeJava(project, "com.acme.Main", """

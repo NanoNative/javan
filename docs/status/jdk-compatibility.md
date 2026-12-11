@@ -49,21 +49,21 @@ Current support ledger for the active JDK 25 evidence set:
 
 | Measure | Count |
 | --- | ---: |
-| support rows | 322 |
-| pass rows | 321 |
-| scoped rows | 1 |
+| support rows | 412 |
+| pass rows | 410 |
+| scoped rows | 2 |
 | target rows | 0 |
 | rejected rows | 0 |
-| accounted rows | 321 |
-| unaccounted rows | 1 |
-| exact supported JDK callable classes | 156 |
-| exact supported JDK constructors | 173 |
-| exact supported JDK methods | 776 |
-| exact supported JDK callables | 949 / 234844 (0.4%) |
-| exact explicit rejected JDK callables | 142076 |
-| exact done JDK callables | 143025 / 234844 (60.9%) |
-| exact unknown JDK callables | 91819 |
-| exact supported JDK callables left | 233895 |
+| accounted rows | 410 |
+| unaccounted rows | 2 |
+| exact supported JDK callable classes | 163 |
+| exact supported JDK constructors | 175 |
+| exact supported JDK methods | 875 |
+| exact supported JDK callables | 1050 / 234844 (0.4%) |
+| exact explicit rejected JDK callables | 142031 |
+| exact done JDK callables | 143081 / 234844 (60.9%) |
+| exact unknown JDK callables | 91763 |
+| exact supported JDK callables left | 233794 |
 | flow-qualified reachable current-thread lifecycle rejects | 0 |
 | flow-qualified unreachable current-thread lifecycle rejects | 0 |
 | flow-qualified reachable thread-builder receiver-shape rejects | 0 |
