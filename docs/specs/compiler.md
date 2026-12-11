@@ -441,6 +441,10 @@ and a direct supported JDK instance call using primitive arguments. Numeric lite
 and same-class no-argument `int` calls with proven nonthrowing bodies or supported exception
 transport are supported as arguments. Other calls and unproven control flow remain subject to
 their own supported shapes.
+A single isolated bounded typed handler may protect a modeled throwing `checkcast` followed by a
+straight-line reference comparison and forward branch. Every directly protected cast in a newly
+admitted range must use an existing modeled runtime target; mixing in an unmodeled cast remains an
+explicit `JAVAN014` boundary.
 Nested conditional values and nested switch results support ordinary values and previously
 initialized primitive or ordinary object locals. A single new local in a nested conditional is
 supported when each value-producing branch assigns it at its exit. Partially initialized shapes

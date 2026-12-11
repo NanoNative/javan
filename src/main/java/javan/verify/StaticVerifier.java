@@ -1710,7 +1710,7 @@ public final class StaticVerifier {
                     exactNumberCheckcast = true;
                 }
             }
-            if (!exactNumberCheckcast) {
+            if (!exactNumberCheckcast && !boundedModeledCheckcastComparisonRange(code, handler)) {
                 return false;
             }
         }
@@ -1942,6 +1942,38 @@ public final class StaticVerifier {
         return protectedInstructions > 0;
     }
 
+    private static boolean boundedModeledCheckcastComparisonRange(
+        final CodeAttribute code,
+        final CodeException handler
+    ) {
+        if (code.exceptionTableLength() != 1) {
+            return false;
+        }
+        boolean modeledCheckcast = false;
+        boolean followingReferenceComparison = false;
+        for (final Instruction instruction : code.instructions()) {
+            if (instruction.offset() < handler.startPc() || instruction.offset() >= handler.endPc()) {
+                continue;
+            }
+            if (instruction.opcode() == 192) {
+                final String target = instruction.className().orElse("");
+                if (!JdkCallSupport.isRuntimeCheckcastTarget(target)) {
+                    return false;
+                }
+                modeledCheckcast |= JdkCallSupport.isThrowingRuntimeCheckcastTarget(target);
+                continue;
+            }
+            if (modeledCheckcast && (instruction.opcode() == 165 || instruction.opcode() == 166)) {
+                final int target = boundedBranchTarget(instruction);
+                followingReferenceComparison |= target > instruction.offset()
+                    && target >= handler.startPc()
+                    && target <= handler.endPc()
+                    && boundedEndBoundary(code, target);
+            }
+        }
+        return modeledCheckcast && followingReferenceComparison;
+    }
+
     private static int boundedPathVarargsCallIndex(final CodeAttribute code, final CodeException handler, final int allocationIndex) {
         final List<Instruction> instructions = code.instructions();
         final Instruction allocation = instructions.get(allocationIndex);
@@ -2145,9 +2177,13 @@ public final class StaticVerifier {
                 && (supportedStringConcat(dynamic.orElseThrow())
                     || supportedLambdaMetafactory(classes, method, instruction, dynamic.orElseThrow()));
         }
-        if (opcode == 192
-            && "java/lang/Number".equals(instruction.className().orElse(""))) {
-            return true;
+        if (opcode == 192) {
+            final String target = instruction.className().orElse("");
+            if ("java/lang/Number".equals(target)
+                || JdkCallSupport.isThrowingRuntimeCheckcastTarget(target)
+                    && boundedModeledCheckcastComparisonRange(code, handler)) {
+                return true;
+            }
         }
         if (opcode == 187 || opcode == 192 || opcode == 193) {
             final Optional<String> className = instruction.className();

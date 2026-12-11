@@ -1367,6 +1367,90 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void modeledArrayCheckcastWithReferenceComparisonUsesBoundedTypedCatch() throws Exception {
+        final Path project = project("modeled-array-checkcast-bounded-catch");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static boolean accepts(final Object value) {
+                    try {
+                        final Object[] actual = (Object[]) value;
+                        return actual == value;
+                    } catch (final ClassCastException expected) {
+                        return false;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(accepts(args));
+                    System.out.println(accepts(new String[1]));
+                    System.out.println(accepts(new int[1][]));
+                    System.out.println(accepts(null));
+                    System.out.println(accepts(new int[1]));
+                    System.out.println(accepts(new byte[1]));
+                    System.out.println(accepts(args));
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            true
+            true
+            false
+            false
+            true
+            """);
+    }
+
+    @Test
+    void boundedTypedCatchRejectsMixedModeledAndUnmodeledCheckcasts() throws Exception {
+        final Path project = project("modeled-array-checkcast-mixed-bounded-catch");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static final class Expected {
+                }
+
+                private static boolean accepts(final Object array, final Object value) {
+                    try {
+                        final Object[] checkedArray = (Object[]) array;
+                        final Expected checkedValue = (Expected) value;
+                        return checkedValue == value;
+                    } catch (final ClassCastException expected) {
+                        return false;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(accepts(args, "wrong"));
+                    System.out.println(accepts(args, new Expected()));
+                }
+            }
+            """);
+
+        final CliRun check = run(tempDir, "check", project.toString());
+        assertThat(check.exitCode()).isEqualTo(2);
+        assertThat(check.stderr()).contains(
+            "JAVAN014",
+            "accepts(Ljava/lang/Object;Ljava/lang/Object;)Z"
+        );
+    }
+
+    @Test
     void builtInArrayCheckcastsRunFinallyBeforeReturningOrPropagating() throws Exception {
         final Path project = project("built-in-array-checkcast-finally");
         writeJava(project, "com.acme.Main", """
