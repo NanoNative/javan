@@ -38,7 +38,7 @@ public final class ClassMetadataReachability {
             return Set.copyOf(classes.keySet());
         }
         final Set<String> retained = new HashSet<>();
-        boolean fieldTypeUsed = false;
+        boolean selectedFieldTypesUsed = false;
         for (final String target : declaration.classes()) {
             addClass(classes, retained, target);
         }
@@ -66,8 +66,10 @@ public final class ClassMetadataReachability {
                 }
                 if (instruction.methodRef().isPresent()) {
                     final MethodRef reference = instruction.methodRef().orElseThrow();
-                    fieldTypeUsed |= "java/lang/reflect/Field".equals(reference.owner())
-                        && "getType".equals(reference.name()) && "()Ljava/lang/Class;".equals(reference.descriptor());
+                    selectedFieldTypesUsed |= "java/lang/reflect/Field".equals(reference.owner())
+                        && ("getType".equals(reference.name()) && "()Ljava/lang/Class;".equals(reference.descriptor())
+                            || "set".equals(reference.name())
+                                && "(Ljava/lang/Object;Ljava/lang/Object;)V".equals(reference.descriptor()));
                     if (isClassForName(reference)) {
                         for (final String name : ReflectionLiteralFlow.classForNameNames(method.orElseThrow(), index)) {
                             addClass(classes, retained, name);
@@ -80,7 +82,7 @@ public final class ClassMetadataReachability {
                 }
             }
         }
-        if (fieldTypeUsed) {
+        if (selectedFieldTypesUsed) {
             for (final FieldRef field : declaration.fields()) addClass(classes, retained, field.descriptor());
             for (final FieldRef field : ReflectionFieldReachability.literalLookups(classes, callGraph.reachableMethods())) {
                 addClass(classes, retained, field.descriptor());

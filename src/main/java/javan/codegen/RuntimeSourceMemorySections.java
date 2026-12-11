@@ -5241,83 +5241,116 @@ final class RuntimeSourceMemorySections {
             return javan_object_array_get(arguments, index);
         }
 
-        void* javan_reflection_object_argument(void* arguments, int index, const char* expected_name) {
-            void* value = javan_reflection_argument(arguments, index);
-            if (value == NULL) {
-                return NULL;
+        int javan_reflection_convert_value(void* value, int expected_kind, const char* expected_name, void* result) {
+            if (result == NULL) {
+                javan_panic("missing reflection conversion result");
             }
-            void* expected = javan_runtime_class_from_binary_name(expected_name);
-            if (expected == NULL || javan_class_is_instance(expected, value) == 0) {
+            if (expected_name != NULL) {
+                *((void**) result) = value;
+                if (value == NULL) {
+                    return 1;
+                }
+                void* expected = javan_runtime_class_from_binary_name(expected_name);
+                if (expected != NULL && javan_class_is_instance(expected, value) != 0) {
+                    return 1;
+                }
                 javan_reflection_argument_failure();
+                return 0;
             }
-            return value;
+            const int type = javan_registered_type_id(value);
+            if (expected_kind == 'Z' && type == JAVAN_TYPE_JAVA_LANG_BOOLEAN) {
+                *((int*) result) = ((javan_boxed_boolean*) value)->value;
+                return 1;
+            }
+            if (expected_kind == 'B' && type == JAVAN_TYPE_JAVA_LANG_BYTE) {
+                *((int*) result) = ((javan_boxed_byte*) value)->value;
+                return 1;
+            }
+            if ((expected_kind == 'S' || expected_kind == 'I') && type == JAVAN_TYPE_JAVA_LANG_BYTE) {
+                *((int*) result) = ((javan_boxed_byte*) value)->value;
+                return 1;
+            }
+            if ((expected_kind == 'S' || expected_kind == 'I') && type == JAVAN_TYPE_JAVA_LANG_SHORT) {
+                *((int*) result) = ((javan_boxed_short*) value)->value;
+                return 1;
+            }
+            if (expected_kind == 'C' && type == JAVAN_TYPE_JAVA_LANG_CHARACTER) {
+                *((int*) result) = ((javan_boxed_character*) value)->value;
+                return 1;
+            }
+            if (expected_kind == 'I' && type == JAVAN_TYPE_JAVA_LANG_CHARACTER) {
+                *((int*) result) = ((javan_boxed_character*) value)->value;
+                return 1;
+            }
+            if (expected_kind == 'I' && type == JAVAN_TYPE_JAVA_LANG_INTEGER) {
+                *((int*) result) = ((javan_boxed_int*) value)->value;
+                return 1;
+            }
+            if (expected_kind == 'J') {
+                int matched = 1;
+                if (type == JAVAN_TYPE_JAVA_LANG_BYTE) *((long long*) result) = ((javan_boxed_byte*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_SHORT) *((long long*) result) = ((javan_boxed_short*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_CHARACTER) *((long long*) result) = ((javan_boxed_character*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_INTEGER) *((long long*) result) = ((javan_boxed_int*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_LONG) *((long long*) result) = ((javan_boxed_long*) value)->value;
+                else matched = 0;
+                if (matched != 0) return 1;
+            }
+            if (expected_kind == 'F') {
+                int matched = 1;
+                if (type == JAVAN_TYPE_JAVA_LANG_BYTE) *((float*) result) = (float) ((javan_boxed_byte*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_SHORT) *((float*) result) = (float) ((javan_boxed_short*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_CHARACTER) *((float*) result) = (float) ((javan_boxed_character*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_INTEGER) *((float*) result) = (float) ((javan_boxed_int*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_LONG) *((float*) result) = (float) ((javan_boxed_long*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_FLOAT) *((float*) result) = ((javan_boxed_float*) value)->value;
+                else matched = 0;
+                if (matched != 0) return 1;
+            }
+            if (expected_kind == 'D') {
+                int matched = 1;
+                if (type == JAVAN_TYPE_JAVA_LANG_BYTE) *((double*) result) = (double) ((javan_boxed_byte*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_SHORT) *((double*) result) = (double) ((javan_boxed_short*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_CHARACTER) *((double*) result) = (double) ((javan_boxed_character*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_INTEGER) *((double*) result) = (double) ((javan_boxed_int*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_LONG) *((double*) result) = (double) ((javan_boxed_long*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_FLOAT) *((double*) result) = (double) ((javan_boxed_float*) value)->value;
+                else if (type == JAVAN_TYPE_JAVA_LANG_DOUBLE) *((double*) result) = ((javan_boxed_double*) value)->value;
+                else matched = 0;
+                if (matched != 0) return 1;
+            }
+            javan_reflection_argument_failure();
+            return 0;
+        }
+
+        void* javan_reflection_object_argument(void* arguments, int index, const char* expected_name) {
+            void* result = NULL;
+            javan_reflection_convert_value(javan_reflection_argument(arguments, index), 0, expected_name, &result);
+            return result;
         }
 
         int javan_reflection_int_argument(void* arguments, int index, int expected_kind) {
-            void* value = javan_reflection_argument(arguments, index);
-            const int type = javan_registered_type_id(value);
-            if (expected_kind == 'Z' && type == JAVAN_TYPE_JAVA_LANG_BOOLEAN) {
-                return ((javan_boxed_boolean*) value)->value;
-            }
-            if (expected_kind == 'B' && type == JAVAN_TYPE_JAVA_LANG_BYTE) {
-                return ((javan_boxed_byte*) value)->value;
-            }
-            if ((expected_kind == 'S' || expected_kind == 'I') && type == JAVAN_TYPE_JAVA_LANG_BYTE) {
-                return ((javan_boxed_byte*) value)->value;
-            }
-            if ((expected_kind == 'S' || expected_kind == 'I') && type == JAVAN_TYPE_JAVA_LANG_SHORT) {
-                return ((javan_boxed_short*) value)->value;
-            }
-            if (expected_kind == 'C' && type == JAVAN_TYPE_JAVA_LANG_CHARACTER) {
-                return ((javan_boxed_character*) value)->value;
-            }
-            if (expected_kind == 'I' && type == JAVAN_TYPE_JAVA_LANG_CHARACTER) {
-                return ((javan_boxed_character*) value)->value;
-            }
-            if (expected_kind == 'I' && type == JAVAN_TYPE_JAVA_LANG_INTEGER) {
-                return ((javan_boxed_int*) value)->value;
-            }
-            javan_reflection_argument_failure();
-            return 0;
+            int result = 0;
+            javan_reflection_convert_value(javan_reflection_argument(arguments, index), expected_kind, NULL, &result);
+            return result;
         }
 
         long long javan_reflection_long_argument(void* arguments, int index) {
-            void* value = javan_reflection_argument(arguments, index);
-            const int type = javan_registered_type_id(value);
-            if (type == JAVAN_TYPE_JAVA_LANG_BYTE) return ((javan_boxed_byte*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_SHORT) return ((javan_boxed_short*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_CHARACTER) return ((javan_boxed_character*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_INTEGER) return ((javan_boxed_int*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_LONG) return ((javan_boxed_long*) value)->value;
-            javan_reflection_argument_failure();
-            return 0;
+            long long result = 0;
+            javan_reflection_convert_value(javan_reflection_argument(arguments, index), 'J', NULL, &result);
+            return result;
         }
 
         float javan_reflection_float_argument(void* arguments, int index) {
-            void* value = javan_reflection_argument(arguments, index);
-            const int type = javan_registered_type_id(value);
-            if (type == JAVAN_TYPE_JAVA_LANG_BYTE) return (float) ((javan_boxed_byte*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_SHORT) return (float) ((javan_boxed_short*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_CHARACTER) return (float) ((javan_boxed_character*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_INTEGER) return (float) ((javan_boxed_int*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_LONG) return (float) ((javan_boxed_long*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_FLOAT) return ((javan_boxed_float*) value)->value;
-            javan_reflection_argument_failure();
-            return 0;
+            float result = 0.0F;
+            javan_reflection_convert_value(javan_reflection_argument(arguments, index), 'F', NULL, &result);
+            return result;
         }
 
         double javan_reflection_double_argument(void* arguments, int index) {
-            void* value = javan_reflection_argument(arguments, index);
-            const int type = javan_registered_type_id(value);
-            if (type == JAVAN_TYPE_JAVA_LANG_BYTE) return (double) ((javan_boxed_byte*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_SHORT) return (double) ((javan_boxed_short*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_CHARACTER) return (double) ((javan_boxed_character*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_INTEGER) return (double) ((javan_boxed_int*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_LONG) return (double) ((javan_boxed_long*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_FLOAT) return (double) ((javan_boxed_float*) value)->value;
-            if (type == JAVAN_TYPE_JAVA_LANG_DOUBLE) return ((javan_boxed_double*) value)->value;
-            javan_reflection_argument_failure();
-            return 0;
+            double result = 0.0;
+            javan_reflection_convert_value(javan_reflection_argument(arguments, index), 'D', NULL, &result);
+            return result;
         }
 
         static const char* javan_runtime_class_primitive_type_name(int exact_type_id) {

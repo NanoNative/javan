@@ -232,6 +232,7 @@ public final class ReflectionFieldReachability {
         boolean readsLong = false;
         boolean readsDouble = false;
         boolean readsFloat = false;
+        boolean writesObject = false;
         boolean writesInt = false;
         boolean writesBoolean = false;
         boolean writesByte = false;
@@ -265,6 +266,8 @@ public final class ReflectionFieldReachability {
                     && "(Ljava/lang/Object;)D".equals(target.orElseThrow().descriptor())) readsDouble = true;
                 if ("getFloat".equals(target.orElseThrow().name())
                     && "(Ljava/lang/Object;)F".equals(target.orElseThrow().descriptor())) readsFloat = true;
+                if ("set".equals(target.orElseThrow().name())
+                    && "(Ljava/lang/Object;Ljava/lang/Object;)V".equals(target.orElseThrow().descriptor())) writesObject = true;
                 if ("setInt".equals(target.orElseThrow().name())
                     && "(Ljava/lang/Object;I)V".equals(target.orElseThrow().descriptor())) writesInt = true;
                 if ("setBoolean".equals(target.orElseThrow().name())
@@ -283,7 +286,7 @@ public final class ReflectionFieldReachability {
                     && "(Ljava/lang/Object;F)V".equals(target.orElseThrow().descriptor())) writesFloat = true;
             }
         }
-        if (!readsObject && !readsInt && !readsBoolean && !readsByte && !readsShort && !readsChar && !readsLong && !readsDouble && !readsFloat && !writesInt && !writesBoolean && !writesByte && !writesShort && !writesChar && !writesLong && !writesDouble && !writesFloat) return Set.of();
+        if (!readsObject && !readsInt && !readsBoolean && !readsByte && !readsShort && !readsChar && !readsLong && !readsDouble && !readsFloat && !writesObject && !writesInt && !writesBoolean && !writesByte && !writesShort && !writesChar && !writesLong && !writesDouble && !writesFloat) return Set.of();
         final Set<FieldRef> fields = new HashSet<>(literalLookups(classes, reachable));
         fields.addAll(ReflectionDeclaration.analyze(classes).fields());
         for (final String name : enumeratedOwners(classes, reachable)) {
@@ -308,6 +311,7 @@ public final class ReflectionFieldReachability {
                         || readsLong && List.of("B", "S", "C", "I", "J").contains(candidate.descriptor())
                         || readsDouble && List.of("B", "S", "C", "I", "J", "F", "D").contains(candidate.descriptor())
                         || readsFloat && List.of("B", "S", "C", "I", "J", "F").contains(candidate.descriptor())
+                        || writesObject && (candidate.accessFlags() & 0x0010) == 0
                         || writesBoolean && "Z".equals(candidate.descriptor())
                             && (candidate.accessFlags() & 0x0010) == 0
                         || writesByte && (candidate.accessFlags() & 0x0010) == 0

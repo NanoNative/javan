@@ -215,6 +215,9 @@ public final class CCodegen {
         if (features.fieldGetObject()) {
             emitFieldObjectAccessHelper(program, c);
         }
+        if (features.fieldSetObject()) {
+            emitFieldObjectSetHelper(program, c);
+        }
         if (features.fieldGetInt()) {
             emitFieldPrimitiveAccessHelper(program, c, "get_int");
         }
@@ -449,6 +452,9 @@ public final class CCodegen {
         if (features.fieldGetObject()) {
             header.append("void javan_generated_field_get(void** result, void* field, void* target, void* caller, void* caller_nest);\n");
         }
+        if (features.fieldSetObject()) {
+            header.append("int javan_generated_field_set(void* field, void* target, void* caller, void* caller_nest, void* new_value);\n");
+        }
         if (features.fieldGetInt()) {
             header.append("int javan_generated_field_get_int(void* field, void* target, void* caller, void* caller_nest);\n");
         }
@@ -577,6 +583,9 @@ public final class CCodegen {
         }
         if (features.fieldGetObject()) {
             emitFieldObjectAccessHelper(program, core);
+        }
+        if (features.fieldSetObject()) {
+            emitFieldObjectSetHelper(program, core);
         }
         if (features.fieldGetInt()) {
             emitFieldPrimitiveAccessHelper(program, core, "get_int");
@@ -858,6 +867,9 @@ public final class CCodegen {
         }
         if (features.fieldGetObject()) {
             emitFieldObjectAccessHelper(program, c);
+        }
+        if (features.fieldSetObject()) {
+            emitFieldObjectSetHelper(program, c);
         }
         if (features.fieldGetInt()) {
             emitFieldPrimitiveAccessHelper(program, c, "get_int");
@@ -2095,6 +2107,55 @@ public final class CCodegen {
             }
         }
         c.append("    javan_pending_throw(\"java/lang/UnsupportedOperationException\", NULL, NULL, NULL, NULL, -1, -1, NULL);\n}\n\n");
+    }
+
+    private static void emitFieldObjectSetHelper(final IrProgram program, final StringBuilder c) {
+        c.append("JAVAN_PROGRAM_LINKAGE int javan_generated_field_set(void* field, void* target, void* caller, void* caller_nest, void* new_value) {\n")
+            .append("    const JavanMethodMetadata* metadata = javan_method_metadata(field);\n");
+        for (final IrReflectedClass owner : program.reflectedClasses()) {
+            for (final IrFieldMetadata field : owner.declaredFields()) {
+                if ((field.modifiers() & (0x0040 | 0x0010)) != 0) continue;
+                IrClass layout = null;
+                for (final IrClass candidate : program.classes()) {
+                    if (candidate.jvmName().equals(field.declaringJvmName())) layout = candidate;
+                }
+                if (layout == null) continue;
+                final boolean staticField = (field.modifiers() & 0x0008) != 0;
+                c.append("    if (javan_string_equals(metadata->declaring_name, ")
+                    .append(emitCStringLiteral(displayClassName(field.declaringJvmName())))
+                    .append(") && javan_string_equals(metadata->name, ")
+                    .append(emitCStringLiteral(field.name())).append(")) {\n");
+                emitReflectiveFieldAccessGuard(program, c, field, staticField, "return 0;");
+                final String destination = staticField ? staticFieldSymbol(field.declaringJvmName(), field.name())
+                    : "((struct " + layout.symbol() + "*) target)->" + fieldSymbol(field.name());
+                if (field.descriptor().startsWith("L") || field.descriptor().startsWith("[")) {
+                    c.append("        if (javan_field_type_supported(field) == 0) { javan_pending_throw(\"java/lang/UnsupportedOperationException\", NULL, NULL, NULL, NULL, -1, -1, NULL); return 0; }\n")
+                        .append("        void* converted = NULL;\n")
+                        .append("        javan_runtime_lock_enter();\n")
+                        .append("        if (javan_reflection_convert_value(new_value, 0, ")
+                        .append(emitCStringLiteral(reflectionTypeName(field.descriptor())))
+                        .append(", &converted) == 0) { javan_runtime_lock_leave(); return 0; }\n")
+                        .append("        ").append(destination).append(" = converted;\n")
+                        .append("        javan_runtime_lock_leave();\n")
+                        .append("        return 0;\n    }\n");
+                    continue;
+                }
+                final String cType = switch (field.descriptor()) {
+                    case "J" -> "long long";
+                    case "F" -> "float";
+                    case "D" -> "double";
+                    default -> "int";
+                };
+                c.append("        ").append(cType).append(" converted = 0;\n")
+                    .append("        javan_runtime_lock_enter();\n")
+                    .append("        if (javan_reflection_convert_value(new_value, '")
+                    .append(field.descriptor()).append("', NULL, &converted) == 0) { javan_runtime_lock_leave(); return 0; }\n")
+                    .append("        ").append(destination).append(" = converted;\n")
+                    .append("        javan_runtime_lock_leave();\n")
+                    .append("        return 0;\n    }\n");
+            }
+        }
+        c.append("    javan_pending_throw(\"java/lang/UnsupportedOperationException\", NULL, NULL, NULL, NULL, -1, -1, NULL); return 0;\n}\n\n");
     }
 
     private static void emitReflectiveFieldAccessGuard(
@@ -6519,6 +6580,10 @@ public final class CCodegen {
             return calls("javan_generated_field_set_int");
         }
 
+        private boolean fieldSetObject() {
+            return calls("javan_generated_field_set");
+        }
+
         private boolean fieldSetBoolean() {
             return calls("javan_generated_field_set_boolean");
         }
@@ -6616,7 +6681,7 @@ public final class CCodegen {
         }
 
         private boolean classAssignability() {
-            return methodInvocation() || constructorInvocation() || fieldGetObject() || fieldGetInt() || fieldGetBoolean() || fieldGetByte() || fieldGetShort() || fieldGetChar() || fieldGetLong() || fieldGetDouble() || fieldGetFloat() || fieldSetInt() || fieldSetBoolean() || fieldSetByte() || fieldSetShort() || fieldSetChar() || fieldSetLong() || fieldSetDouble() || fieldSetFloat() || calls("javan_class_is_instance") || calls("javan_class_is_assignable_from")
+            return methodInvocation() || constructorInvocation() || fieldGetObject() || fieldGetInt() || fieldGetBoolean() || fieldGetByte() || fieldGetShort() || fieldGetChar() || fieldGetLong() || fieldGetDouble() || fieldGetFloat() || fieldSetObject() || fieldSetInt() || fieldSetBoolean() || fieldSetByte() || fieldSetShort() || fieldSetChar() || fieldSetLong() || fieldSetDouble() || fieldSetFloat() || calls("javan_class_is_instance") || calls("javan_class_is_assignable_from")
                 || calls("javan_class_cast") || calls("javan_method_can_access") || calls("javan_record_shape_validate");
         }
     }

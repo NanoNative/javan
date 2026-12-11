@@ -715,6 +715,260 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void setsPrimitiveAndReferenceFieldsFromObjectsLikeJvm() throws Exception {
+        final Path project = project("reflection-field-set-object");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import java.lang.reflect.Field;
+            public final class Main {
+                public static class Base { }
+                public static final class Derived extends Base { }
+                public interface Carrier { }
+                public static final class Carried implements Carrier { }
+                public static final class Model {
+                    public byte small;
+                    public short medium;
+                    public char letter;
+                    public int number;
+                    public long wide;
+                    public float decimal;
+                    public double precise;
+                    public boolean bool;
+                    public Object reference;
+                    public Base assignable;
+                    public Carrier interfaceValue;
+                    public int[] array;
+                }
+                public static void main(String[] args) throws Exception {
+                    Model model = new Model(); Object marker = new Object(); Base derived = new Derived();
+                    Carrier carried = new Carried(); int[] numbers = new int[] { 1, 2 };
+                    Model.class.getDeclaredField("small").set(model, Byte.valueOf((byte) -128));
+                    Model.class.getDeclaredField("medium").set(model, Byte.valueOf((byte) -7));
+                    Model.class.getDeclaredField("letter").set(model, Character.valueOf((char) 65535));
+                    Model.class.getDeclaredField("number").set(model, Character.valueOf((char) 65535));
+                    Model.class.getDeclaredField("wide").set(model, Integer.valueOf(-17));
+                    Model.class.getDeclaredField("decimal").set(model, Long.valueOf(5000000001L));
+                    Model.class.getDeclaredField("precise").set(model, Float.valueOf(1.25F));
+                    Model.class.getDeclaredField("bool").set(model, Boolean.TRUE);
+                    Model.class.getDeclaredField("reference").set(model, marker);
+                    Model.class.getDeclaredField("assignable").set(model, derived);
+                    Model.class.getDeclaredField("interfaceValue").set(model, carried);
+                    Model.class.getDeclaredField("array").set(model, numbers);
+                    System.out.println(model.small); System.out.println(model.medium);
+                    System.out.println((int) model.letter); System.out.println(model.number);
+                    System.out.println(model.wide); System.out.println(model.decimal);
+                    System.out.println(model.precise); System.out.println(model.bool);
+                    System.out.println(model.reference == marker);
+                    System.out.println(model.assignable == derived);
+                    System.out.println(model.interfaceValue == carried);
+                    System.out.println(model.array == numbers);
+                    Model.class.getDeclaredField("reference").set(model, null);
+                    System.out.println(model.reference == null);
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-object").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("""
+            -128
+            -7
+            65535
+            65535
+            -17
+            5.0E9
+            1.25
+            true
+            true
+            true
+            true
+            true
+            true
+            """);
+    }
+
+    @Test
+    void preservesObjectFieldSetFailuresAndExcludedFields() throws Exception {
+        final Path project = project("reflection-field-set-object-failures");
+        writeJava(project, "other.Model", """
+            package other;
+            public final class Model {
+                public byte small; public char letter; public int number; public boolean flag;
+                public String text; public Number platform; public volatile int changing;
+                public final int fixed = 1; private int secret;
+            }
+            """);
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import java.lang.reflect.Field;
+            import other.Model;
+            public final class Main {
+                public static void main(String[] args) throws Exception {
+                    Model model = new Model(); Object wrong = new Object(); Field absent = null;
+                    Field small = Model.class.getDeclaredField("small");
+                    Field letter = Model.class.getDeclaredField("letter");
+                    Field number = Model.class.getDeclaredField("number");
+                    Field flag = Model.class.getDeclaredField("flag");
+                    Field text = Model.class.getDeclaredField("text");
+                    Field platform = Model.class.getDeclaredField("platform");
+                    Field changing = Model.class.getDeclaredField("changing");
+                    Field fixed = Model.class.getDeclaredField("fixed");
+                    Field secret = Model.class.getDeclaredField("secret");
+                    Object shortOne = Short.valueOf((short) 1); Object longOne = Long.valueOf(1);
+                    Object intOne = Integer.valueOf(1); Object plain = new Object();
+                    if (args.length != 0) {
+                        if (args[0].equals("platform")) {
+                            try { platform.set(model, intOne); System.out.println("platform accepted"); }
+                            catch (UnsupportedOperationException e) { System.out.println("platform unsupported"); }
+                            return;
+                        }
+                        try { changing.set(model, intOne); }
+                        catch (UnsupportedOperationException e) { System.out.println("volatile"); }
+                        try { fixed.set(model, intOne); }
+                        catch (UnsupportedOperationException e) { System.out.println("final"); }
+                        return;
+                    }
+                    try { small.set(model, shortOne); }
+                    catch (IllegalArgumentException e) { System.out.println("narrow byte"); }
+                    try { letter.set(model, shortOne); }
+                    catch (IllegalArgumentException e) { System.out.println("char distinction"); }
+                    try { number.set(model, longOne); }
+                    catch (IllegalArgumentException e) { System.out.println("narrow int"); }
+                    try { flag.set(model, intOne); }
+                    catch (IllegalArgumentException e) { System.out.println("boolean distinction"); }
+                    try { number.set(model, null); }
+                    catch (IllegalArgumentException e) { System.out.println("primitive null"); }
+                    try { text.set(model, plain); }
+                    catch (IllegalArgumentException e) { System.out.println("reference mismatch"); }
+                    try { number.set(null, intOne); }
+                    catch (NullPointerException e) { System.out.println("null target"); }
+                    try { number.set(wrong, intOne); }
+                    catch (IllegalArgumentException e) { System.out.println("wrong target"); }
+                    try { secret.set(model, intOne); }
+                    catch (IllegalAccessException e) { System.out.println("inaccessible"); }
+                    try { secret.set(wrong, intOne); }
+                    catch (IllegalAccessException e) { System.out.println("access before wrong target"); }
+                    catch (IllegalArgumentException e) { System.out.println("wrong target before access"); }
+                    try { absent.set(model, intOne); }
+                    catch (NullPointerException e) { System.out.println("null field"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final ProcessResult platformJvm = process(project, List.of(
+            CliTestHarness.currentJavaCommand(), "-cp", project.resolve("jvm-classes").toString(),
+            "com.acme.Main", "platform"));
+        assertThat(platformJvm.exitCode()).as(platformJvm.stderr()).isZero();
+        assertThat(platformJvm.stdout()).isEqualTo("platform accepted\n");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final Path executable = project.resolve(".javan/bin/reflection-field-set-object-failures");
+        final ProcessResult result = process(project, List.of(executable.toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected);
+        final ProcessResult excluded = process(project, List.of(executable.toString(), "excluded"));
+        assertThat(excluded.exitCode()).as(excluded.stderr()).isZero();
+        assertThat(excluded.stdout()).isEqualTo("volatile\nfinal\n");
+        final ProcessResult platform = process(project, List.of(executable.toString(), "platform"));
+        assertThat(platform.exitCode()).as(platform.stderr()).isZero();
+        assertThat(platform.stdout()).isEqualTo("platform unsupported\n");
+    }
+
+    @Test
+    void initializesStaticFieldsBeforeObjectSetConversion() throws Exception {
+        final Path project = project("reflection-field-set-object-static");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import java.lang.reflect.Field;
+            public final class Main {
+                public static final class Model {
+                    static { System.out.println("initialized"); }
+                    public static int value; public static Object reference;
+                }
+                public static final class Incompatible {
+                    static { System.out.println("incompatible initialized"); }
+                    public static int value;
+                }
+                public static final class Failing {
+                    public static int value = fail();
+                    static int fail() { throw new IllegalStateException(); }
+                }
+                public static void main(String[] args) throws Exception {
+                    Field value = Model.class.getDeclaredField("value"); Object marker = new Object();
+                    Field incompatible = Incompatible.class.getDeclaredField("value");
+                    Field failing = Failing.class.getDeclaredField("value");
+                    Object intOne = Integer.valueOf(1); Object longOne = Long.valueOf(1);
+                    System.out.println("before"); value.set(new Object(), Integer.valueOf(42));
+                    Model.class.getDeclaredField("reference").set(null, marker);
+                    System.out.println(Model.value); System.out.println(Model.reference == marker);
+                    try { incompatible.set(null, longOne); }
+                    catch (IllegalArgumentException e) { System.out.println("incompatible value"); }
+                    try { failing.set(null, intOne); }
+                    catch (ExceptionInInitializerError e) { System.out.println("first failure"); }
+                    try { failing.set(null, intOne); }
+                    catch (NoClassDefFoundError e) { System.out.println("second failure"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-object-static").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("""
+            before
+            initialized
+            42
+            true
+            incompatible initialized
+            incompatible value
+            first failure
+            second failure
+            """);
+    }
+
+    @Test
+    void setsObjectFieldsDuringConcurrentGc() throws Exception {
+        final Path project = project("reflection-field-set-object-gc");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import java.lang.reflect.Field;
+            import java.util.concurrent.atomic.AtomicInteger;
+            public final class Main {
+                static final AtomicInteger signal = new AtomicInteger();
+                public static final class Model { public Object reference; public int value; }
+                static final class Worker implements Runnable {
+                    public void run() {
+                        while (signal.get() == 0) Thread.yield();
+                        for (int i = 0; i < 1000; i++) { byte[] value = new byte[64]; value[0] = 1; }
+                    }
+                }
+                public static void main(String[] args) throws Exception {
+                    Model target = new Model(); Field reference = Model.class.getDeclaredField("reference");
+                    Field value = Model.class.getDeclaredField("value");
+                    Thread worker = new Thread(new Worker()); worker.start(); signal.set(1);
+                    for (int i = 0; i < 1000; i++) {
+                        Object next = new Object(); Integer boxed = Integer.valueOf(i);
+                        reference.set(target, next); value.set(target, boxed);
+                        byte[] garbage = new byte[64]; garbage[0] = 1;
+                        if (target.reference != next || target.value != i) throw new AssertionError();
+                    }
+                    worker.join(); System.out.println(target.value);
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString(), "--release");
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-object-gc").toString()),
+            Duration.ofSeconds(60), Map.of("JAVAN_GC_SAFEPOINT_INTERVAL", "1", "JAVAN_GC_STRESS", "1"));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("999\n");
+    }
+
+    @Test
     void readsADeclaredPublicIntFieldFromAnInstance() throws Exception {
         final Path project = project("reflection-field-read-int");
         writeJava(project, "com.acme.Main", """

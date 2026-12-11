@@ -11,8 +11,8 @@
     "rule": "a broad JDK-compatibility release requires zero unknown leftovers; the first native release is scenario-bounded and requires declared reachable behavior to be supported or rejected"
   },
   "counts": {
-    "rows": 399,
-    "pass": 397,
+    "rows": 400,
+    "pass": 398,
     "scoped": 2,
     "target": 0,
     "rejected": 0
@@ -62,6 +62,7 @@
     {"feature": "closed-world-field-get-int-static", "jdk25": "pass"},
     {"feature": "closed-world-field-get-int-static-final", "jdk25": "pass"},
     {"feature": "closed-world-field-get-boxed-and-reference", "jdk25": "pass"},
+    {"feature": "closed-world-field-set-boxed-and-reference", "jdk25": "pass"},
     {"feature": "closed-world-field-set-int-static", "jdk25": "pass"},
     {"feature": "closed-world-setint-widening", "jdk25": "pass"},
     {"feature": "closed-world-setlong-widening", "jdk25": "pass"},

@@ -153,6 +153,17 @@ the same caller access and instance target checks as the typed reads, and static
 the declaring class while ignoring the target. Volatile fields raise `UnsupportedOperationException`
 until their memory semantics are modeled. Dynamic field discovery and access-override expansion
 remain outside this closed-world reflection scope.
+`Field.set` writes selected, non-volatile, non-final application fields. Primitive fields accept
+the matching wrapper type and Java's unboxing plus widening conversions; null, narrowing and the
+boolean/character mismatches raise `IllegalArgumentException`. Reference fields accept null and
+assignable retained application values, `Object` values and supported arrays while preserving
+identity. Incompatible values for those modeled reference types raise `IllegalArgumentException`.
+Platform reference hierarchies not represented by the generated application-class model remain
+explicitly unsupported; for example, assigning the runtime boxed `Integer` value to a selected
+`Number` field raises `UnsupportedOperationException` pending a separate boxed hierarchy model.
+Static access initializes the declaring class before value conversion and ignores the target.
+Volatile and final fields raise `UnsupportedOperationException`. Dynamic discovery and access
+override remain outside this closed-world reflection scope.
 `Field.getInt` reads selected, non-volatile application fields declared as `byte`, `short`,
 `char` or `int`, with caller access checks, instance target validation and Java's widening
 conversion. Static fields initialize their declaring class on access and ignore the target.

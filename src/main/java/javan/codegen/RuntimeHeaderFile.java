@@ -1057,6 +1057,7 @@ final class RuntimeHeaderFile {
         );
         int javan_field_caller_can_access(void* value, void* target, void* caller_name, void* caller_nest_name);
         int javan_reflection_argument_count(void* arguments);
+        int javan_reflection_convert_value(void* value, int expected_kind, const char* expected_name, void* result);
         void* javan_reflection_object_argument(void* arguments, int index, const char* expected_name);
         int javan_reflection_int_argument(void* arguments, int index, int expected_kind);
         long long javan_reflection_long_argument(void* arguments, int index);
