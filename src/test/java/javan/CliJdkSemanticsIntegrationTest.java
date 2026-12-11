@@ -23735,8 +23735,8 @@ final class CliJdkSemanticsIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
-    void pathFactoryHandlerRejectsAnUnprovenArrayStore() throws Exception {
-        final Path project = project("path-varargs-unproven-store");
+    void pathFactoryHandlesCheckedArrayStoresAndTypedFailures() throws Exception {
+        final Path project = project("path-varargs-checked-store");
         writeJava(project, "com.acme.Main", """
             package com.acme;
             import java.nio.file.Path;
@@ -23751,13 +23751,25 @@ final class CliJdkSemanticsIntegrationTest extends CliIntegrationSupport {
                     }
                 }
                 public static void main(String[] args) {
-                    parse(new String[1], 0);
+                    String[] valid = new String[1];
+                    parse(valid, 0);
+                    System.out.println(valid[0]);
+                    parse(null, 0);
+                    try { parse(new String[1], 1); }
+                    catch (ArrayIndexOutOfBoundsException expected) { System.out.println("bounds"); }
+                    System.out.println("after");
                 }
             }
             """);
-        final CliRun check = run(tempDir, "check", project.toString());
-        assertThat(check.exitCode()).isEqualTo(2);
-        assertThat(check.stderr()).contains("JAVAN014", "parse([Ljava/lang/String;I)V");
+        final String expected = runJvm(project, "com.acme.Main");
+        assertThat(expected).isEqualTo("leaf\nnull part\nbounds\nafter\n");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project,
+            List.of(project.resolve(".javan/bin/path-varargs-checked-store").toString()),
+            Duration.ofSeconds(60), Map.of("JAVAN_GC_SAFEPOINT_INTERVAL", "1", "JAVAN_GC_STRESS", "1"));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected);
     }
 
     @Test
