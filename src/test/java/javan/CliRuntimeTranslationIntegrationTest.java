@@ -9332,6 +9332,66 @@ final class CliRuntimeTranslationIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void numberDoubleValueBuildsAndMatchesJvmOutput() throws Exception {
+        final Path project = project("number-double-value");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            import java.util.concurrent.atomic.AtomicInteger;
+            import java.util.concurrent.atomic.AtomicLong;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static double doubleValue(final Number value) {
+                    return value.doubleValue();
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(doubleValue(Byte.valueOf((byte) -128)) == -128.0d);
+                    System.out.println(doubleValue(Short.valueOf((short) -32768)) == -32768.0d);
+                    System.out.println(doubleValue(Integer.valueOf(Integer.MAX_VALUE)) == 2147483647.0d);
+                    System.out.println(doubleValue(Long.valueOf(9007199254740993L)) == 9007199254740992.0d);
+                    System.out.println(doubleValue(Float.valueOf(1.5f)) == 1.5d);
+                    System.out.println(1.0d / doubleValue(Float.valueOf(-0.0f)) == Double.NEGATIVE_INFINITY);
+                    System.out.println(Double.isNaN(doubleValue(Float.valueOf(Float.NaN))));
+                    System.out.println(doubleValue(Float.valueOf(Float.POSITIVE_INFINITY)) == Double.POSITIVE_INFINITY);
+                    System.out.println(doubleValue(Double.valueOf(-4.75d)) == -4.75d);
+                    System.out.println(doubleValue(new AtomicInteger(23)) == 23.0d);
+                    System.out.println(doubleValue(new AtomicLong(-16L)) == -16.0d);
+                    try {
+                        System.out.println(doubleValue(null));
+                    } catch (final NullPointerException expected) {
+                        System.out.println("null");
+                    }
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun run = run(tempDir, "build", project.toString());
+
+        assertThat(run.exitCode()).as(run.stderr()).isZero();
+        assertThat(process(project, List.of(project.resolve(".javan/bin/number-double-value").toString())).stdout())
+            .isEqualTo(jvmOutput)
+            .isEqualTo("""
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                null
+                """);
+    }
+
+    @Test
     void boxedBooleanUnboxBuildsAndMatchesJvmOutput() throws Exception {
         final Path project = project("boxed-boolean-unbox");
         writeJava(project, "com.acme.Main", """

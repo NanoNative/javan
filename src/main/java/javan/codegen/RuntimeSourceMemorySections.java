@@ -6756,6 +6756,36 @@ final class RuntimeSourceMemorySections {
             return 0LL;
         }
 
+        double javan_number_double_value(void* value) {
+            int type_id = javan_number_type_id(value);
+            if (type_id == JAVAN_TYPE_JAVA_LANG_INTEGER) {
+                return (double) javan_integer_int_value(value);
+            }
+            if (type_id == JAVAN_TYPE_JAVA_LANG_LONG) {
+                return javan_l2d(javan_long_long_value(value));
+            }
+            if (type_id == JAVAN_TYPE_JAVA_LANG_FLOAT) {
+                return javan_f2d(javan_float_float_value(value));
+            }
+            if (type_id == JAVAN_TYPE_JAVA_LANG_DOUBLE) {
+                return javan_double_double_value(value);
+            }
+            if (type_id == JAVAN_TYPE_JAVA_LANG_BYTE) {
+                return (double) javan_byte_byte_value(value);
+            }
+            if (type_id == JAVAN_TYPE_JAVA_LANG_SHORT) {
+                return (double) javan_short_short_value(value);
+            }
+            if (type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER) {
+                return (double) javan_atomic_integer_get(value);
+            }
+            if (type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG) {
+                return javan_l2d(javan_atomic_long_get(value));
+            }
+            javan_panic("not a supported Number");
+            return 0.0;
+        }
+
         int javan_boolean_equals(void* left, void* right) {
             if (right == NULL) {
                 return 0;
