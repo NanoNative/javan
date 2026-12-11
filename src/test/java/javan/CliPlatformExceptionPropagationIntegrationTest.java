@@ -676,6 +676,289 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void builtInArrayCheckcastsPreserveIdentityAndTransportFailures() throws Exception {
+        final Path project = project("built-in-array-checkcast");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+
+                private Main() {
+                }
+
+                private static Object[] asObjectArray(final Object value) {
+                    return (Object[]) value;
+                }
+
+                private static boolean[] asBooleanArray(final Object value) {
+                    return (boolean[]) value;
+                }
+
+                private static byte[] asByteArray(final Object value) {
+                    return (byte[]) value;
+                }
+
+                private static short[] asShortArray(final Object value) {
+                    return (short[]) value;
+                }
+
+                private static char[] asCharArray(final Object value) {
+                    return (char[]) value;
+                }
+
+                private static int[] asIntArray(final Object value) {
+                    return (int[]) value;
+                }
+
+                private static float[] asFloatArray(final Object value) {
+                    return (float[]) value;
+                }
+
+                private static long[] asLongArray(final Object value) {
+                    return (long[]) value;
+                }
+
+                private static double[] asDoubleArray(final Object value) {
+                    return (double[]) value;
+                }
+
+                private static Object[] objectArrayCaller(final Object value) {
+                    final Object[] result = asObjectArray(value);
+                    effects++;
+                    return result;
+                }
+
+                private static byte[] byteArrayCaller(final Object value) {
+                    final byte[] result = asByteArray(value);
+                    effects++;
+                    return result;
+                }
+
+                private static boolean rejectsObjectArray(final Object value) {
+                    try {
+                        objectArrayCaller(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsBooleanArray(final Object value) {
+                    try {
+                        asBooleanArray(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsByteArray(final Object value) {
+                    try {
+                        byteArrayCaller(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsShortArray(final Object value) {
+                    try {
+                        asShortArray(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsCharArray(final Object value) {
+                    try {
+                        asCharArray(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsIntArray(final Object value) {
+                    try {
+                        asIntArray(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsFloatArray(final Object value) {
+                    try {
+                        asFloatArray(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsLongArray(final Object value) {
+                    try {
+                        asLongArray(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean rejectsDoubleArray(final Object value) {
+                    try {
+                        asDoubleArray(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final Object objectArray = new Integer[1];
+                    final Object nestedPrimitiveArray = new int[1][];
+                    final Object booleanArray = new boolean[1];
+                    final Object byteArray = new byte[1];
+                    final Object shortArray = new short[1];
+                    final Object charArray = new char[1];
+                    final Object intArray = new int[1];
+                    final Object floatArray = new float[1];
+                    final Object longArray = new long[1];
+                    final Object doubleArray = new double[1];
+
+                    int identities = 0;
+                    if (asObjectArray(objectArray) == objectArray) identities++;
+                    if (asObjectArray(nestedPrimitiveArray) == nestedPrimitiveArray) identities++;
+                    if (asBooleanArray(booleanArray) == booleanArray) identities++;
+                    if (asByteArray(byteArray) == byteArray) identities++;
+                    if (asShortArray(shortArray) == shortArray) identities++;
+                    if (asCharArray(charArray) == charArray) identities++;
+                    if (asIntArray(intArray) == intArray) identities++;
+                    if (asFloatArray(floatArray) == floatArray) identities++;
+                    if (asLongArray(longArray) == longArray) identities++;
+                    if (asDoubleArray(doubleArray) == doubleArray) identities++;
+                    System.out.println(identities);
+
+                    int nulls = 0;
+                    if (asObjectArray(null) == null) nulls++;
+                    if (asBooleanArray(null) == null) nulls++;
+                    if (asByteArray(null) == null) nulls++;
+                    if (asShortArray(null) == null) nulls++;
+                    if (asCharArray(null) == null) nulls++;
+                    if (asIntArray(null) == null) nulls++;
+                    if (asFloatArray(null) == null) nulls++;
+                    if (asLongArray(null) == null) nulls++;
+                    if (asDoubleArray(null) == null) nulls++;
+                    System.out.println(nulls);
+
+                    int failures = 0;
+                    if (rejectsObjectArray(intArray)) failures++;
+                    if (rejectsBooleanArray(byteArray)) failures++;
+                    if (rejectsByteArray(booleanArray)) failures++;
+                    if (rejectsShortArray(charArray)) failures++;
+                    if (rejectsCharArray(shortArray)) failures++;
+                    if (rejectsIntArray(floatArray)) failures++;
+                    if (rejectsFloatArray(intArray)) failures++;
+                    if (rejectsLongArray(doubleArray)) failures++;
+                    if (rejectsDoubleArray(longArray)) failures++;
+                    System.out.println(failures);
+                    System.out.println(effects);
+                    System.out.println(byteArrayCaller(byteArray) == byteArray);
+                    System.out.println(effects);
+                    System.out.println(asObjectArray(nestedPrimitiveArray) == nestedPrimitiveArray);
+                    System.out.println(asByteArray(null) == null);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            10
+            9
+            9
+            0
+            true
+            1
+            true
+            true
+            """);
+    }
+
+    @Test
+    void uncaughtBuiltInArrayCheckcastStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("built-in-array-checkcast-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static Object[] cast(final Object value) {
+                    return (Object[]) value;
+                }
+
+                private static Object[] caller(final Object value) {
+                    final Object[] result = cast(value);
+                    System.out.println("effect");
+                    return result;
+                }
+
+                public static void main(final String[] args) {
+                    final Object invalid = new int[1];
+                    System.out.println("before");
+                    caller(invalid);
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains("java/lang/ClassCastException");
+    }
+
+    @Test
+    void finallyDoesNotBroadenBuiltInArrayCheckcastTargets() throws Exception {
+        final Path project = project("built-in-array-checkcast-finally-unsupported");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static byte[] castWithCleanup(final Object value) {
+                    try {
+                        return (byte[]) value;
+                    } finally {
+                        System.out.println("cleanup");
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(castWithCleanup(args));
+                }
+            }
+            """);
+
+        final CliRun check = run(tempDir, "check", project.toString());
+        assertThat(check.exitCode()).isEqualTo(2);
+        assertThat(check.stderr()).contains(
+            "JAVAN014",
+            "castWithCleanup(Ljava/lang/Object;)[B"
+        );
+    }
+
+    @Test
     void uncaughtNumberArrayCheckcastFailsAtNativeBoundary() throws Exception {
         final Path project = project("number-array-checkcast-uncaught");
         writeJava(project, "com.acme.Main", """

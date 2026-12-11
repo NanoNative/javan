@@ -49,12 +49,12 @@ Current support ledger for the active JDK 25 evidence set:
 
 | Measure | Count |
 | --- | ---: |
-| support rows | 413 |
-| pass rows | 411 |
+| support rows | 414 |
+| pass rows | 412 |
 | scoped rows | 2 |
 | target rows | 0 |
 | rejected rows | 0 |
-| accounted rows | 411 |
+| accounted rows | 412 |
 | unaccounted rows | 2 |
 | exact supported JDK callable classes | 163 |
 | exact supported JDK constructors | 175 |

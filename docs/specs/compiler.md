@@ -64,11 +64,13 @@ Closed-world support includes:
   `instanceof Number` shares that relation for the six modeled numeric wrappers and directly
   constructed `AtomicInteger` and `AtomicLong` values. One-dimensional `instanceof Number[]`
   applies the same component relation to reference arrays. Exact `checkcast String`, the eight
-  boxed primitive wrappers, `checkcast Number` and `checkcast Number[]` preserve accepted identity
-  and null and transport `ClassCastException` for rejected values, including through generated
-  application callers. Exact `checkcast Object` remains nonthrowing. Other raw `checkcast` targets,
-  multidimensional `Number[]` opcode targets and application `Number` or atomic subclasses remain
-  outside this slice.
+  boxed primitive wrappers, `Object[]`, the eight one-dimensional primitive array descriptors,
+  `checkcast Number` and `checkcast Number[]` preserve accepted identity and null and transport
+  `ClassCastException` for rejected values, including through generated application callers.
+  `Object[]` accepts compatible reference arrays, including multidimensional primitive arrays.
+  Exact `checkcast Object` remains nonthrowing. Other raw `checkcast` targets, nested or arbitrary
+  reference-array targets, multidimensional `Number[]` opcode targets and application `Number` or
+  atomic subclasses remain outside this slice.
   `Number.byteValue()`, `Number.shortValue()`, `Number.intValue()`,
   `Number.longValue()`, `Number.floatValue()` and `Number.doubleValue()`
   support those six wrappers and direct atomic values, including Java narrowing,

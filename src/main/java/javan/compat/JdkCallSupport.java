@@ -1939,7 +1939,8 @@ public final class JdkCallSupport {
     public static boolean isThrowingRuntimeCheckcastTarget(final String target) {
         return "java/lang/String".equals(target)
             || isBoxedPrimitiveRuntimeTypeTarget(target)
-            || isNumberRuntimeTypeTarget(target);
+            || isNumberRuntimeTypeTarget(target)
+            || (target != null && target.startsWith("[") && builtinInstanceOfTargetId(target).isPresent());
     }
 
     /**
