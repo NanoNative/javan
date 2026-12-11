@@ -453,6 +453,7 @@ public final class CompatibilityReports {
             pass("boxed-floating-point-classification"),
             pass("boxed-primitive-gc"),
             pass("boxed-primitive-null-unboxing"),
+            pass("boxed-number-instanceof"),
             pass("boolean-basic"),
             pass("static-fields"),
             pass("static-long-constant-fields"),

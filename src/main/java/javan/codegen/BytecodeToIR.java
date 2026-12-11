@@ -5301,8 +5301,8 @@ public final class BytecodeToIR {
             classFile.name(),
             method.name() + method.descriptor(),
             instruction.mnemonic() + " " + target,
-            "The native runtime only has deterministic instanceof support for application classes, supported boxed primitive wrappers, primitive arrays, Object[], and the built-in Collection/Map runtime objects.",
-            "Keep instanceof targets to application classes/interfaces, Object, supported wrappers, primitive arrays, Object[], or the currently admitted Collection/Map runtime targets."
+            "The native runtime only has deterministic instanceof support for application classes, supported boxed primitive wrappers, Number, primitive arrays, Object[], and the built-in Collection/Map runtime objects.",
+            "Keep instanceof targets to application classes/interfaces, Object, Number, supported wrappers, primitive arrays, Object[], or the currently admitted Collection/Map runtime targets."
         ));
     }
 

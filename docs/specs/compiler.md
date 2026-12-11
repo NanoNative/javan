@@ -60,7 +60,9 @@ Closed-world support includes:
   outside the supported closed world. Dynamically loaded compiled classes use the retained
   class and interface hierarchy for `isInstance` and `isAssignableFrom`. `Class.cast` uses the
   same relation, preserves successful object identity and null, and transports `NullPointerException`
-  for a null receiver or `ClassCastException` for a non-assignable non-null value.
+  for a null receiver or `ClassCastException` for a non-assignable non-null value. Ordinary
+  `instanceof Number` shares that relation for the six modeled numeric wrappers. Raw `checkcast`,
+  `Number[]` opcodes and application `Number` subclasses remain outside this slice.
 - Declared/public method lookup, supported metadata and access checks, and generated
   application `Method.invoke` with dispatch, supported boxing/widening and wrapped causes.
   Metadata-only platform methods are not automatically invocable.

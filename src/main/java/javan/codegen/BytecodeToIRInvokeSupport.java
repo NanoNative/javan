@@ -80,6 +80,12 @@ final class BytecodeToIRInvokeSupport {
         if ("java/lang/Object".equals(target)) {
             return IrExpression.intCall("javan_object_non_null", List.of(value));
         }
+        if ("java/lang/Number".equals(target)) {
+            return IrExpression.intCall(
+                "javan_class_is_instance",
+                List.of(classLiteralExpression(classes, classFile, method, instruction), value)
+            );
+        }
         final Optional<Integer> wrapperTypeId = platformWrapperTypeId(target);
         final List<IrExpression> arguments = new ArrayList<>();
         arguments.add(value);

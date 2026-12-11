@@ -1781,6 +1781,14 @@ final class CoreBehaviorTest {
     }
 
     @Test
+    void staticVerifierKeepsNumberArrayInstanceofUnsupported() {
+        final List<Diagnostic> diagnostics = verifyInstanceOf(Map.of(), "[Ljava/lang/Number;", true);
+
+        assertThat(diagnostics).hasSize(1);
+        assertThat(diagnostics.getFirst().code()).isEqualTo("JAVAN045");
+    }
+
+    @Test
     void staticVerifierAcceptsCollectionInstanceofTarget() {
         final List<Diagnostic> diagnostics = verifyInstanceOf(Map.of(), "java/util/Collection", true);
 

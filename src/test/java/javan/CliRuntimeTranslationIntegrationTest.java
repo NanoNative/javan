@@ -9440,6 +9440,46 @@ final class CliRuntimeTranslationIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void boxedNumbersInstanceOfNumberBuildsAndMatchesJvmOutput() throws Exception {
+        final Path project = project("boxed-numbers-instanceof-number");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static boolean isNumber(final Object value) {
+                    return value instanceof Number;
+                }
+
+                public static void main(final String[] args) {
+                    int matches = 0;
+                    if (isNumber(Byte.valueOf((byte) 1))) matches++;
+                    if (isNumber(Short.valueOf((short) 2))) matches++;
+                    if (isNumber(Integer.valueOf(3))) matches++;
+                    if (isNumber(Long.valueOf(4L))) matches++;
+                    if (isNumber(Float.valueOf(5.0f))) matches++;
+                    if (isNumber(Double.valueOf(6.0d))) matches++;
+                    System.out.println(matches);
+                    System.out.println(isNumber(Boolean.TRUE));
+                    System.out.println(isNumber(Character.valueOf('7')));
+                    System.out.println(isNumber(new Object()));
+                    System.out.println(isNumber(null));
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun run = run(tempDir, "build", project.toString());
+
+        assertThat(run.exitCode()).as(run.stderr()).isZero();
+        assertThat(process(project, List.of(project.resolve(".javan/bin/boxed-numbers-instanceof-number").toString())).stdout())
+            .isEqualTo(jvmOutput)
+            .isEqualTo("6\nfalse\nfalse\nfalse\nfalse\n");
+    }
+
+    @Test
     void boxedCharacterInstanceOfBuildsAndMatchesJvmOutput() throws Exception {
         final Path project = project("boxed-character-instanceof");
         writeJava(project, "com.acme.Main", """
