@@ -4656,6 +4656,17 @@ final class RuntimeSourceMemorySections {
             return 0;
         }
 
+        static int javan_runtime_is_number_type_id(int type_id) {
+            return type_id == JAVAN_TYPE_JAVA_LANG_BYTE
+                || type_id == JAVAN_TYPE_JAVA_LANG_SHORT
+                || type_id == JAVAN_TYPE_JAVA_LANG_INTEGER
+                || type_id == JAVAN_TYPE_JAVA_LANG_LONG
+                || type_id == JAVAN_TYPE_JAVA_LANG_FLOAT
+                || type_id == JAVAN_TYPE_JAVA_LANG_DOUBLE
+                || type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER
+                || type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG;
+        }
+
         static int javan_runtime_class_accepts_type_id(javan_runtime_class_state* state, int type_id) {
             if (state == NULL || type_id == 0) {
                 return 0;
@@ -4664,14 +4675,7 @@ final class RuntimeSourceMemorySections {
                 return 1;
             }
             if (state->exact_type_id == JAVAN_CLASS_EXACT_NUMBER
-                && (type_id == JAVAN_TYPE_JAVA_LANG_BYTE
-                    || type_id == JAVAN_TYPE_JAVA_LANG_SHORT
-                    || type_id == JAVAN_TYPE_JAVA_LANG_INTEGER
-                    || type_id == JAVAN_TYPE_JAVA_LANG_LONG
-                    || type_id == JAVAN_TYPE_JAVA_LANG_FLOAT
-                    || type_id == JAVAN_TYPE_JAVA_LANG_DOUBLE
-                    || type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER
-                    || type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG)) {
+                && javan_runtime_is_number_type_id(type_id) != 0) {
                 return 1;
             }
             for (int index = 0; index < state->assignable_count; index++) {
@@ -6676,18 +6680,24 @@ final class RuntimeSourceMemorySections {
             return (long long) value;
         }
 
-        int javan_is_supported_number(void* value) {
+        static int javan_number_type_id(void* value) {
             int type_id = javan_registered_type_id(value);
-            return type_id == JAVAN_TYPE_JAVA_LANG_INTEGER
-                || type_id == JAVAN_TYPE_JAVA_LANG_LONG
-                || type_id == JAVAN_TYPE_JAVA_LANG_FLOAT
-                || type_id == JAVAN_TYPE_JAVA_LANG_DOUBLE
-                || type_id == JAVAN_TYPE_JAVA_LANG_BYTE
-                || type_id == JAVAN_TYPE_JAVA_LANG_SHORT;
+            if (type_id == 0) {
+                javan_allocation_metadata snapshot;
+                if (javan_find_allocation(value, &snapshot) != 0) {
+                    type_id = javan_runtime_class_type_id_for_runtime_kind(snapshot.runtime_kind);
+                }
+            }
+            return type_id;
+        }
+
+        int javan_is_supported_number(void* value) {
+            int type_id = javan_number_type_id(value);
+            return javan_runtime_is_number_type_id(type_id);
         }
 
         int javan_number_int_value(void* value) {
-            int type_id = javan_registered_type_id(value);
+            int type_id = javan_number_type_id(value);
             if (type_id == JAVAN_TYPE_JAVA_LANG_INTEGER) {
                 return javan_integer_int_value(value);
             }
@@ -6705,6 +6715,12 @@ final class RuntimeSourceMemorySections {
             }
             if (type_id == JAVAN_TYPE_JAVA_LANG_SHORT) {
                 return javan_short_short_value(value);
+            }
+            if (type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_INTEGER) {
+                return javan_atomic_integer_get(value);
+            }
+            if (type_id == JAVAN_TYPE_JAVA_UTIL_CONCURRENT_ATOMIC_LONG) {
+                return javan_l2i(javan_atomic_long_get(value));
             }
             javan_panic("not a supported Number");
             return 0;

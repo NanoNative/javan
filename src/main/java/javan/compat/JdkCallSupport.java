@@ -456,6 +456,7 @@ public final class JdkCallSupport {
         runtime("Integer.toString.instance", "java/lang/Integer", "toString", "()Ljava/lang/String;"),
         runtime("Integer.valueOf", "java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;"),
         runtime("Integer.intValue", "java/lang/Integer", "intValue", "()I"),
+        runtime("Number.intValue", "java/lang/Number", "intValue", "()I"),
         runtime(
             "Integer.describeConstable",
             "java/lang/Integer",
@@ -2160,10 +2161,10 @@ public final class JdkCallSupport {
     }
 
     /**
-     * Identifies the primitive value method of a boxed primitive.
+     * Identifies a supported primitive value method on a boxed primitive or Number.
      *
      * @param methodRef referenced JDK method
-     * @return whether the call unboxes its receiver
+     * @return whether the call reads a primitive value from a supported receiver
      */
     public static boolean isBoxedPrimitiveValueAccess(final MethodRef methodRef) {
         return switch (methodRef.owner()) {
@@ -2172,6 +2173,7 @@ public final class JdkCallSupport {
             case "java/lang/Short" -> "shortValue".equals(methodRef.name()) && "()S".equals(methodRef.descriptor());
             case "java/lang/Character" -> "charValue".equals(methodRef.name()) && "()C".equals(methodRef.descriptor());
             case "java/lang/Integer" -> "intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor());
+            case "java/lang/Number" -> "intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor());
             case "java/lang/Long" -> "longValue".equals(methodRef.name()) && "()J".equals(methodRef.descriptor());
             case "java/lang/Float" -> "floatValue".equals(methodRef.name()) && "()F".equals(methodRef.descriptor());
             case "java/lang/Double" -> "doubleValue".equals(methodRef.name()) && "()D".equals(methodRef.descriptor());
