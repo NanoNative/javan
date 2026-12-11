@@ -1487,6 +1487,49 @@ final class RuntimeFilesTest {
     }
 
     @Test
+    void runtimeLongToFloatUsesJavaTiesToEvenUnderUpwardRounding() throws Exception {
+        final String stdout = runRuntimeBoundaryProbe("""
+            #include "javan_runtime.h"
+            #include <fenv.h>
+            #include <stdint.h>
+            #include <stdio.h>
+            #include <string.h>
+
+            #pragma STDC FENV_ACCESS ON
+
+            static unsigned int raw_bits(float value) {
+                uint32_t bits = UINT32_C(0);
+                memcpy(&bits, &value, sizeof(bits));
+                return (unsigned int) bits;
+            }
+
+            int main(void) {
+                javan_register_static_roots(0, 0);
+            #if defined(FE_UPWARD)
+                if (fesetround(FE_UPWARD) == 0) {
+                    const long long midpoint = (1LL << 60) + (1LL << 36);
+                    printf("%08x\\n", raw_bits(javan_l2f(16777217LL)));
+                    printf("%08x\\n", raw_bits(javan_l2f(midpoint - 1LL)));
+                    printf("%08x\\n", raw_bits(javan_l2f(-(midpoint + 1LL))));
+                    printf("%d\\n", fegetround() == FE_UPWARD ? 1 : 0);
+                    return 0;
+                }
+            #endif
+                puts("fenv-unavailable");
+                return 0;
+            }
+            """, "512", fenvLinkInputs());
+
+        assumeTrue(!stdout.equals("fenv-unavailable\n"), "C fenv cannot set FE_UPWARD");
+        assertThat(stdout).isEqualTo("""
+            4b800000
+            5d800000
+            dd800001
+            1
+            """);
+    }
+
+    @Test
     void runtimeSetEqualsReturnsTrueForIdentity() throws Exception {
         final String stdout = runRuntimeBoundaryProbe("""
             #include "javan_runtime.h"

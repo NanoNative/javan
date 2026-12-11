@@ -1938,6 +1938,32 @@ final class RuntimeSourceCoreSection {
             return truncated + (remainder > halfway || (remainder == halfway && (truncated & UINT64_C(1)) != UINT64_C(0)));
         }
 
+        float javan_l2f(long long value) {
+            const int negative = value < 0;
+            const uint64_t magnitude = negative
+                ? UINT64_C(0) - (uint64_t) value
+                : (uint64_t) value;
+            uint32_t bits = negative ? UINT32_C(0x80000000) : UINT32_C(0);
+            if (magnitude == UINT64_C(0)) {
+                return 0.0f;
+            }
+
+            unsigned int exponent = 63U
+                - (unsigned int) javan_long_leading_zeros(javan_long_from_bits(magnitude));
+            uint64_t significand = exponent <= 23U
+                ? magnitude << (23U - exponent)
+                : javan_round_right_even(magnitude, exponent - 23U);
+            if (significand == (UINT64_C(1) << 24U)) {
+                significand >>= 1U;
+                exponent++;
+            }
+            bits |= ((uint32_t) (exponent + 127U) << 23U)
+                | ((uint32_t) significand & UINT32_C(0x007fffff));
+            float result = 0.0f;
+            memcpy(&result, &bits, sizeof(result));
+            return result;
+        }
+
         float javan_d2f(double value) {
             uint64_t input_bits = UINT64_C(0);
             memcpy(&input_bits, &value, sizeof(input_bits));

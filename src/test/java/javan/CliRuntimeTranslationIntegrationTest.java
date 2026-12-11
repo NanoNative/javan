@@ -9392,6 +9392,58 @@ final class CliRuntimeTranslationIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void longToFloatBuildsAndMatchesJvmOutput() throws Exception {
+        final Path project = project("long-to-float");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static float toFloat(final long value) {
+                    return (float) value;
+                }
+
+                public static void main(final String[] args) {
+                    final long midpoint = (1L << 60) + (1L << 36);
+                    System.out.println(toFloat(0L) == 0.0f);
+                    System.out.println(toFloat(123L) == 123.0f);
+                    System.out.println(toFloat(-123L) == -123.0f);
+                    System.out.println(toFloat(Long.MAX_VALUE) == 0x1.0p63f);
+                    System.out.println(toFloat(Long.MIN_VALUE) == -0x1.0p63f);
+                    System.out.println(toFloat(16777217L) == 16777216.0f);
+                    System.out.println(toFloat(16777219L) == 16777220.0f);
+                    System.out.println(toFloat(-16777217L) == -16777216.0f);
+                    System.out.println(toFloat(-16777219L) == -16777220.0f);
+                    System.out.println(toFloat(midpoint + 1L) > 0x1.0p60f);
+                    System.out.println(toFloat(midpoint - 1L) == 0x1.0p60f);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun run = run(tempDir, "build", project.toString());
+
+        assertThat(run.exitCode()).as(run.stderr()).isZero();
+        assertThat(process(project, List.of(project.resolve(".javan/bin/long-to-float").toString())).stdout())
+            .isEqualTo(jvmOutput)
+            .isEqualTo("""
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                """);
+    }
+
+    @Test
     void boxedBooleanUnboxBuildsAndMatchesJvmOutput() throws Exception {
         final Path project = project("boxed-boolean-unbox");
         writeJava(project, "com.acme.Main", """

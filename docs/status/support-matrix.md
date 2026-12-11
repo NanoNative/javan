@@ -9,8 +9,8 @@ External project names do not belong in this matrix; this ledger stays compiler-
 
 | Measure | Count |
 | --- | ---: |
-| rows | 407 |
-| pass | 405 |
+| rows | 408 |
+| pass | 406 |
 | scoped | 2 |
 | target | 0 |
 | rejected | 0 |
@@ -38,6 +38,7 @@ Status mapping:
 | `int-bitwise-and` | pass |
 | `long-basic` | pass |
 | `float-double` | pass |
+| `long-to-float-conversion` | pass |
 | `floating-bit-conversions` | pass |
 | `floating-point-remainder` | pass |
 | `floating-point-classification` | pass |

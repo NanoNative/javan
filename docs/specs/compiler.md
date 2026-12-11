@@ -72,6 +72,8 @@ Closed-world support includes:
 - Declared/public method lookup, supported metadata and access checks, and generated
   application `Method.invoke` with dispatch, supported boxing/widening and wrapped causes.
   Metadata-only platform methods are not automatically invocable.
+- Primitive `l2f` converts signed `long` values directly to nearest-even binary32, without a
+  binary64 intermediate and independently of the caller's floating-point rounding mode.
 - Application/dependency resource streams, application-first lookup, hashes, runtime resource
   names, null-name failures and embedded app/library resources. URL-returning lookup remains
   outside the slice.

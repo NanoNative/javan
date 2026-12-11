@@ -447,6 +447,7 @@ public final class CompatibilityReports {
             pass("int-bitwise-and"),
             pass("long-basic"),
             pass("float-double"),
+            pass("long-to-float-conversion"),
             pass("floating-bit-conversions"),
             pass("floating-point-remainder"),
             pass("floating-point-classification"),

@@ -185,6 +185,7 @@ final class RuntimeHeaderFile {
         long long javan_long_divide_unsigned(long long left, long long right);
         long long javan_long_remainder_unsigned(long long left, long long right);
         int javan_l2i(long long value);
+        float javan_l2f(long long value);
         double javan_f2d(float value);
         double javan_l2d(long long value);
         int javan_double_to_int(double value);

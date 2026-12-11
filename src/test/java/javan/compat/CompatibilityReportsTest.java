@@ -185,6 +185,7 @@ final class CompatibilityReportsTest {
             "| `map-values-custom-remove` | pass |",
             "| `concurrent-map-keyset-concrete-view` | pass |",
             "| `floating-bit-conversions` | pass |",
+            "| `long-to-float-conversion` | pass |",
             "| `floating-point-remainder` | pass |",
             "| `floating-point-classification` | pass |",
             "| `boxed-floating-point-classification` | pass |",
@@ -711,10 +712,10 @@ final class CompatibilityReportsTest {
             "A broad JDK-compatibility release must report:",
             "The first native release is scenario-bounded.",
             "not a release-completion percentage.",
-            "| support rows | 407 |",
-            "| pass rows | 405 |",
+            "| support rows | 408 |",
+            "| pass rows | 406 |",
             "| scoped rows | 2 |",
-            "| accounted rows | 405 |",
+            "| accounted rows | 406 |",
             "| unaccounted rows | 2 |"
         );
         assertThat(matrix).contains(

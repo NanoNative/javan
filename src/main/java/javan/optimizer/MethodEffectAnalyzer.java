@@ -220,7 +220,7 @@ public final class MethodEffectAnalyzer {
     private static Effect intrinsic(final String symbol) {
         return switch (symbol) {
             case "javan_i2b", "javan_i2s", "javan_l2i", "javan_i2l", "javan_i2f", "javan_i2d",
-                 "javan_l2d", "javan_f2d", "javan_d2f", "javan_lcmp",
+                 "javan_l2f", "javan_l2d", "javan_f2d", "javan_d2f", "javan_lcmp",
                  "javan_double_to_int", "javan_double_to_long" -> NONE;
             case "javan_objects_require_non_null" -> NONE.throwing();
             case "javan_string_length" -> NONE.reading().throwing();
