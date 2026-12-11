@@ -147,17 +147,29 @@ final class BytecodeToIRInvokeSupport {
             successLabel,
             IrExpression.objectComparison("==", value, IrExpression.objectNull())
         ));
+        final Optional<Integer> builtinArrayTargetId = target.startsWith("[")
+            ? JdkCallSupport.builtinInstanceOfTargetId(target)
+            : Optional.empty();
+        final IrExpression targetAcceptsValue;
+        if (builtinArrayTargetId.isPresent()) {
+            targetAcceptsValue = IrExpression.intCall(
+                "javan_object_builtin_instance_of",
+                List.of(value, IrExpression.intLiteral(builtinArrayTargetId.orElseThrow()))
+            );
+        } else {
+            targetAcceptsValue = IrExpression.intCall(
+                "javan_class_is_instance",
+                List.of(
+                    classLiteralExpression(classes, classFile, method, instruction),
+                    value
+                )
+            );
+        }
         instructions.add(IrInstruction.branchIf(
             successLabel,
             IrExpression.intComparison(
                 "!=",
-                IrExpression.intCall(
-                    "javan_class_is_instance",
-                    List.of(
-                        classLiteralExpression(classes, classFile, method, instruction),
-                        value
-                    )
-                ),
+                targetAcceptsValue,
                 IrExpression.intLiteral(0)
             )
         ));
