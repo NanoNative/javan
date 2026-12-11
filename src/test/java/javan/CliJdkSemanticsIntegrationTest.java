@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD;
@@ -10573,7 +10574,7 @@ final class CliJdkSemanticsIntegrationTest extends CliIntegrationSupport {
             "hashmap-load-factor-constructor-zero-load-factor",
             "import java.util.HashMap;",
             "new HashMap<String, String>(16, 0.0f);",
-            "invalid map load factor"
+            Optional.of("Illegal load factor: 0.0")
         );
     }
 
@@ -10583,7 +10584,7 @@ final class CliJdkSemanticsIntegrationTest extends CliIntegrationSupport {
             "linkedhashmap-load-factor-constructor-zero-load-factor",
             "import java.util.LinkedHashMap;",
             "new LinkedHashMap<String, String>(8, 0.0f);",
-            "invalid map load factor"
+            Optional.of("Illegal load factor: 0.0")
         );
     }
 
@@ -10593,7 +10594,7 @@ final class CliJdkSemanticsIntegrationTest extends CliIntegrationSupport {
             "concurrenthashmap-load-factor-constructor-zero-load-factor",
             "import java.util.concurrent.ConcurrentHashMap;",
             "new ConcurrentHashMap<String, String>(4, 0.0f);",
-            "invalid map load factor"
+            Optional.empty()
         );
     }
 
@@ -10603,7 +10604,7 @@ final class CliJdkSemanticsIntegrationTest extends CliIntegrationSupport {
             "concurrenthashmap-concurrency-level-constructor-zero-concurrency",
             "import java.util.concurrent.ConcurrentHashMap;",
             "new ConcurrentHashMap<String, String>(4, 0.75f, 0);",
-            "non-positive map concurrency level"
+            Optional.empty()
         );
     }
 
@@ -15049,7 +15050,7 @@ final class CliJdkSemanticsIntegrationTest extends CliIntegrationSupport {
         final String projectName,
         final String imports,
         final String statement,
-        final String expectedMessage
+        final Optional<String> expectedMessage
     ) throws Exception {
         final Path project = project(projectName);
         writeJava(project, "com.acme.Main", """
@@ -15073,7 +15074,9 @@ final class CliJdkSemanticsIntegrationTest extends CliIntegrationSupport {
         final ProcessResult nativeRun = process(project, List.of(project.resolve(".javan/bin/" + projectName).toString()));
 
         assertThat(nativeRun.exitCode()).isNotZero();
-        assertThat(nativeRun.stderr()).contains(expectedMessage);
+        final List<String> diagnostics = nativeRun.stderr().lines().toList();
+        assertThat(diagnostics).contains("[JAVAN-RUNTIME-PANIC] uncaught Java exception (java/lang/IllegalArgumentException)");
+        expectedMessage.ifPresent(message -> assertThat(diagnostics).contains("  detail: " + message));
     }
 
     private Path enumMapFailureProject(final String projectName, final String statement) throws Exception {
