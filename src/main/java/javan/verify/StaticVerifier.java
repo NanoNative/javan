@@ -3404,6 +3404,9 @@ public final class StaticVerifier {
         if (instruction.opcode() == 50) {
             return supportedArrayThrowable(BytecodeSupport.objectArrayLoadThrowableTypes(), catchType);
         }
+        if (instruction.opcode() == 190) {
+            return supportedArrayThrowable(BytecodeSupport.arrayLengthThrowableTypes(), catchType);
+        }
         if (instruction.opcode() == 83) {
             return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
         }
@@ -3416,6 +3419,9 @@ public final class StaticVerifier {
         }
         if (instruction.opcode() == 50) {
             return supportedArrayThrowable(BytecodeSupport.objectArrayLoadThrowableTypes(), catchType);
+        }
+        if (instruction.opcode() == 190) {
+            return supportedArrayThrowable(BytecodeSupport.arrayLengthThrowableTypes(), catchType);
         }
         if (instruction.opcode() == 83) {
             return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
@@ -3960,6 +3966,13 @@ public final class StaticVerifier {
             }
             if (instruction.opcode() == 50) {
                 for (final String type : BytecodeSupport.objectArrayLoadThrowableTypes()) {
+                    if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
+            if (instruction.opcode() == 190) {
+                for (final String type : BytecodeSupport.arrayLengthThrowableTypes()) {
                     if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
                         result.add(type);
                     }

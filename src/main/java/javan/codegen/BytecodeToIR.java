@@ -1088,6 +1088,13 @@ public final class BytecodeToIR {
                     }
                 }
             }
+            if (instruction.opcode() == 190) {
+                for (final String type : BytecodeSupport.arrayLengthThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.opcode() == 83) {
                 for (final String type : BytecodeSupport.objectArrayStoreThrowableTypes()) {
                     if (!caughtBy(classes, method, instruction.offset(), type)) {
@@ -2778,7 +2785,16 @@ public final class BytecodeToIR {
                     pendingExceptionHandlerStacks, sourceLines);
                 break;
             case 190:
-                arrayLength(classFile, method, stack);
+                arrayLength(
+                    classFile,
+                    method,
+                    instruction,
+                    instructions,
+                    stack,
+                    localDeclarations,
+                    pendingExceptionHandlerStacks,
+                    sourceLines
+                );
                 break;
             case 191:
                 BytecodeToIRControlFlowSupport.lowerThrow(classes, classFile, method, instruction, instructions, stack,
@@ -3642,9 +3658,40 @@ public final class BytecodeToIR {
     static void arrayLength(
         final ClassFile classFile,
         final MethodInfo method,
-        final List<StackValue> stack
+        final Instruction instruction,
+        final List<IrInstruction> instructions,
+        final List<StackValue> stack,
+        final Map<Integer, IrLocal> localDeclarations,
+        final Map<Integer, StackValue> pendingExceptionHandlerStacks,
+        final SourceLineIndex sourceLines
     ) {
-        stack.add(StackValue.intExpression(IrExpression.arrayLength(popObject(classFile, method, stack))));
+        final StackValue array = popObjectValue(classFile, method, instruction, stack);
+        IrExpression arrayExpression = stackValueExpression(array);
+        if (!isRepeatableDuplicateExpression(arrayExpression, Map.of())) {
+            final String arrayLocal = BytecodeToIRDynamicSupport.newObjectLocal(localDeclarations);
+            instructions.add(IrInstruction.assignObject(arrayLocal, arrayExpression));
+            arrayExpression = IrExpression.objectLocal(arrayLocal);
+        }
+        final String successLabel = "label_array_length_non_null_" + instruction.offset();
+        instructions.add(IrInstruction.branchIf(
+            successLabel,
+            IrExpression.objectComparison("!=", arrayExpression, IrExpression.objectNull())
+        ));
+        final List<StackValue> successStack = List.copyOf(stack);
+        BytecodeToIRInvokeSupport.routePendingPlatformException(
+            classFile,
+            method,
+            instruction,
+            instructions,
+            stack,
+            pendingExceptionHandlerStacks,
+            sourceLines,
+            "java/lang/NullPointerException",
+            IrExpression.objectNull()
+        );
+        instructions.add(IrInstruction.label(successLabel));
+        stack.addAll(successStack);
+        stack.add(StackValue.intExpression(IrExpression.arrayLength(arrayExpression)));
     }
 
 

@@ -114,6 +114,10 @@ final class CliEscapeClassificationIntegrationTest extends CliIntegrationSupport
                     System.out.println(shorts[0]);
                     System.out.println(chars[0] + 0);
                     System.out.println(ints == other);
+                    System.out.println(
+                        ints.length + longs.length + floats.length + doubles.length + bytes.length
+                            + booleans.length + shorts.length + chars.length + other.length
+                    );
                     System.out.println(after - before);
                 }
             }
@@ -138,7 +142,7 @@ final class CliEscapeClassificationIntegrationTest extends CliIntegrationSupport
             List.of(binary.toString()),
             defaultProcessTimeout(),
             Map.of("JAVAN_GC_STRESS", "1", "JAVAN_GC_SAFEPOINT_INTERVAL", "1")
-        ).stdout()).isEqualTo("7\n8\n1.5\n2.5\n3\ntrue\n4\n65\nfalse\n0\n");
+        ).stdout()).isEqualTo("7\n8\n1.5\n2.5\n3\ntrue\n4\n65\nfalse\n36\n0\n");
         assertThat(Files.readString(project.resolve(".javan/reports/optimizations.json")))
             .contains("\"stackAllocated\": 9");
     }

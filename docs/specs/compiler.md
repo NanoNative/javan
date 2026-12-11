@@ -540,6 +540,9 @@ transport null-receiver `NullPointerException`. Boxed primitive value methods al
 null receiver as `NullPointerException`, including compiler-generated unboxing.
 Multi-dimensional array allocation evaluates every dimension before allocation, checks negative
 sizes in order, and supports partially allocated arrays and concurrent garbage collection.
+Array length eagerly evaluates reference and primitive array operands, returns exact positive or
+zero lengths, and transports `NullPointerException` through supported handlers and generated
+callers before subsequent effects. Provably null receivers retain the earlier `JAVAN070` diagnostic.
 Reference array loads evaluate the array before the index, preserve successful object identity and
 null elements, and transport `NullPointerException` or `ArrayIndexOutOfBoundsException` through
 supported handlers and generated callers. The index is evaluated even when the array is null, and

@@ -5071,6 +5071,28 @@ final class BytecodeToIRTest {
         assertThat(function.instructions()).containsExactly(
             IrInstruction.assignObject("object0", IrExpression.intArrayAllocation(IrExpression.intLiteral(3))),
             IrInstruction.assignArrayInt(IrExpression.objectLocal("object0"), IrExpression.intLiteral(0), IrExpression.intLiteral(5)),
+            IrInstruction.branchIf(
+                "label_array_length_non_null_6",
+                IrExpression.objectComparison(
+                    "!=",
+                    IrExpression.objectLocal("object0"),
+                    IrExpression.objectNull()
+                )
+            ),
+            IrInstruction.throwPending(
+                "java/lang/NullPointerException",
+                IrExpression.objectNull(),
+                new IrSourceLocation(
+                    "com/acme/Main",
+                    "main",
+                    "()I",
+                    6,
+                    Optional.of("Main.java"),
+                    Optional.empty(),
+                    Optional.empty()
+                )
+            ),
+            IrInstruction.label("label_array_length_non_null_6"),
             IrInstruction.returnInt(IrExpression.arrayLength(IrExpression.objectLocal("object0")))
         );
     }

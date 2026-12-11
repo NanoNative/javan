@@ -121,6 +121,15 @@ public final class BytecodeSupport {
     }
 
     /**
+     * Returns the platform exceptions that an array length read can transport.
+     *
+     * @return ordered throwable internal names for {@code arraylength}
+     */
+    public static List<String> arrayLengthThrowableTypes() {
+        return List.of("java/lang/NullPointerException");
+    }
+
+    /**
      * Returns the platform exceptions that an object array store can transport.
      *
      * @return ordered throwable internal names for {@code aastore}

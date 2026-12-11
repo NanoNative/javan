@@ -516,6 +516,167 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void arrayLengthPreservesValuesAndTransportsNullFailures() throws Exception {
+        final Path project = project("array-length-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int completed;
+                private static int observations;
+
+                private Main() {
+                }
+
+                private static int referenceLength(final Object[] values) {
+                    return values.length;
+                }
+
+                private static int primitiveLength(final long[] values) {
+                    return values.length;
+                }
+
+                private static int referenceCaller(final Object[] values) {
+                    final int length = referenceLength(values);
+                    completed++;
+                    return length;
+                }
+
+                private static int primitiveCaller(final long[] values) {
+                    final int length = primitiveLength(values);
+                    completed++;
+                    return length;
+                }
+
+                private static int caughtReference(final Object[] values) {
+                    try {
+                        return referenceCaller(values);
+                    } catch (final NullPointerException expected) {
+                        return -1;
+                    }
+                }
+
+                private static int caughtPrimitive(final long[] values) {
+                    try {
+                        return primitiveCaller(values);
+                    } catch (final NullPointerException expected) {
+                        return -1;
+                    }
+                }
+
+                private static int directCaughtReference(final Object[] values) {
+                    try {
+                        return values.length;
+                    } catch (final NullPointerException expected) {
+                        return -2;
+                    }
+                }
+
+                private static int directCaughtPrimitive(final long[] values) {
+                    try {
+                        return values.length;
+                    } catch (final NullPointerException expected) {
+                        return -2;
+                    }
+                }
+
+                private static Object[] observed(final Object[] values) {
+                    observations++;
+                    return values;
+                }
+
+                private static void discardedLength(final Object[] values) {
+                    final int ignored = observed(values).length;
+                    completed++;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(referenceCaller(new String[3]));
+                    System.out.println(referenceCaller(new Object[0]));
+                    System.out.println(primitiveCaller(new long[2]));
+                    System.out.println(primitiveCaller(new long[0]));
+                    System.out.println(completed);
+                    System.out.println(caughtReference(null));
+                    System.out.println(caughtPrimitive(null));
+                    System.out.println(directCaughtReference(null));
+                    System.out.println(directCaughtPrimitive(null));
+                    System.out.println(completed);
+                    try {
+                        discardedLength(null);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("discarded:" + observations);
+                    }
+                    System.out.println(completed);
+                    System.out.println(caughtReference(new String[1]));
+                    System.out.println(caughtPrimitive(new long[4]));
+                    System.out.println(completed);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            3
+            0
+            2
+            0
+            4
+            -1
+            -1
+            -2
+            -2
+            4
+            discarded:1
+            4
+            1
+            4
+            6
+            """);
+    }
+
+    @Test
+    void uncaughtArrayLengthStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("array-length-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static int length(final int[] values) {
+                    return values.length;
+                }
+
+                private static int caller(final int[] values) {
+                    final int length = length(values);
+                    System.out.println("effect");
+                    return length;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    caller(null);
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains(
+            "java/lang/NullPointerException",
+            "return values.length;"
+        );
+    }
+
+    @Test
     void stringAndBoxedCheckcastsRunFinallyBeforeReturningOrPropagating() throws Exception {
         final Path project = project("string-boxed-checkcast-finally");
         writeJava(project, "com.acme.Main", """
