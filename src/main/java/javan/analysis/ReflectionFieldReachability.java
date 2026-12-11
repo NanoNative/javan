@@ -216,13 +216,14 @@ public final class ReflectionFieldReachability {
     }
 
     /**
-     * Returns owners of selected static fields when supported reflective primitive access is reachable.
+     * Returns owners of selected static fields when supported reflective access is reachable.
      *
      * @param classes parsed closed-world classes
      * @param reachable reachable methods
      * @return static field owners requiring class initialization
      */
-    public static Set<String> staticPrimitiveOwners(final Map<String, ClassFile> classes, final List<EntryPoint> reachable) {
+    public static Set<String> staticAccessOwners(final Map<String, ClassFile> classes, final List<EntryPoint> reachable) {
+        boolean readsObject = false;
         boolean readsInt = false;
         boolean readsBoolean = false;
         boolean readsByte = false;
@@ -246,6 +247,8 @@ public final class ReflectionFieldReachability {
             for (final Instruction instruction : method.orElseThrow().code().orElseThrow().instructions()) {
                 final Optional<MethodRef> target = instruction.methodRef();
                 if (target.isEmpty() || !"java/lang/reflect/Field".equals(target.orElseThrow().owner())) continue;
+                if ("get".equals(target.orElseThrow().name())
+                    && "(Ljava/lang/Object;)Ljava/lang/Object;".equals(target.orElseThrow().descriptor())) readsObject = true;
                 if ("getInt".equals(target.orElseThrow().name())
                     && "(Ljava/lang/Object;)I".equals(target.orElseThrow().descriptor())) readsInt = true;
                 if ("getBoolean".equals(target.orElseThrow().name())
@@ -280,7 +283,7 @@ public final class ReflectionFieldReachability {
                     && "(Ljava/lang/Object;F)V".equals(target.orElseThrow().descriptor())) writesFloat = true;
             }
         }
-        if (!readsInt && !readsBoolean && !readsByte && !readsShort && !readsChar && !readsLong && !readsDouble && !readsFloat && !writesInt && !writesBoolean && !writesByte && !writesShort && !writesChar && !writesLong && !writesDouble && !writesFloat) return Set.of();
+        if (!readsObject && !readsInt && !readsBoolean && !readsByte && !readsShort && !readsChar && !readsLong && !readsDouble && !readsFloat && !writesInt && !writesBoolean && !writesByte && !writesShort && !writesChar && !writesLong && !writesDouble && !writesFloat) return Set.of();
         final Set<FieldRef> fields = new HashSet<>(literalLookups(classes, reachable));
         fields.addAll(ReflectionDeclaration.analyze(classes).fields());
         for (final String name : enumeratedOwners(classes, reachable)) {
@@ -296,7 +299,8 @@ public final class ReflectionFieldReachability {
             for (final FieldInfo candidate : owner.fields()) {
                 if (candidate.name().equals(field.name()) && candidate.descriptor().equals(field.descriptor())
                     && candidate.isStatic() && (candidate.accessFlags() & 0x0040) == 0
-                    && (readsInt && List.of("B", "S", "C", "I").contains(candidate.descriptor())
+                    && (readsObject
+                        || readsInt && List.of("B", "S", "C", "I").contains(candidate.descriptor())
                         || readsBoolean && "Z".equals(candidate.descriptor())
                         || readsByte && "B".equals(candidate.descriptor())
                         || readsShort && List.of("B", "S").contains(candidate.descriptor())

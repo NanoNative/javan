@@ -478,6 +478,7 @@ public final class CompatibilityReports {
             pass("closed-world-reflective-method-literal-signature"),
             pass("closed-world-field-get-int-static"),
             pass("closed-world-field-get-int-static-final"),
+            pass("closed-world-field-get-boxed-and-reference"),
             pass("closed-world-field-set-int-static"),
             pass("closed-world-setint-widening"),
             pass("closed-world-setlong-widening"),

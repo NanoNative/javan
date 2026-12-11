@@ -146,6 +146,13 @@ methods with earlier arguments. It retains all
 declared fields of those selected classes without initializing them. Primitive and array classes
 return empty arrays. Unselected dynamic targets and platform classes raise
 `UnsupportedOperationException` until their enumeration is modeled.
+`Field.get` reads selected, non-volatile application primitive and reference fields. Primitive
+values are returned in the matching Java wrapper type; `char` preserves its unsigned 16-bit value.
+Reference identity and `null` are preserved. Ordinary final fields are readable. The accessor uses
+the same caller access and instance target checks as the typed reads, and static access initializes
+the declaring class while ignoring the target. Volatile fields raise `UnsupportedOperationException`
+until their memory semantics are modeled. Dynamic field discovery and access-override expansion
+remain outside this closed-world reflection scope.
 `Field.getInt` reads selected, non-volatile application fields declared as `byte`, `short`,
 `char` or `int`, with caller access checks, instance target validation and Java's widening
 conversion. Static fields initialize their declaring class on access and ignore the target.

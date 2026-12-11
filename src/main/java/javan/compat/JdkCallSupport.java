@@ -169,6 +169,7 @@ public final class JdkCallSupport {
         runtime("Class.getDeclaredField", "java/lang/Class", "getDeclaredField", "(Ljava/lang/String;)Ljava/lang/reflect/Field;"),
         runtime("Class.getDeclaredFields", "java/lang/Class", "getDeclaredFields", "()[Ljava/lang/reflect/Field;"),
         runtime("Field.getName", "java/lang/reflect/Field", "getName", "()Ljava/lang/String;"),
+        runtime("Field.get", "java/lang/reflect/Field", "get", "(Ljava/lang/Object;)Ljava/lang/Object;"),
         runtime("Field.getInt", "java/lang/reflect/Field", "getInt", "(Ljava/lang/Object;)I"),
         runtime("Field.getBoolean", "java/lang/reflect/Field", "getBoolean", "(Ljava/lang/Object;)Z"),
         runtime("Field.getByte", "java/lang/reflect/Field", "getByte", "(Ljava/lang/Object;)B"),
@@ -3027,7 +3028,8 @@ public final class JdkCallSupport {
                 "java/lang/ExceptionInInitializerError", "java/lang/NoClassDefFoundError", "java/lang/Error");
         }
         if ("java/lang/reflect/Field".equals(methodRef.owner())
-            && ("getInt".equals(methodRef.name()) && "(Ljava/lang/Object;)I".equals(methodRef.descriptor())
+            && ("get".equals(methodRef.name()) && "(Ljava/lang/Object;)Ljava/lang/Object;".equals(methodRef.descriptor())
+                || "getInt".equals(methodRef.name()) && "(Ljava/lang/Object;)I".equals(methodRef.descriptor())
                 || "getBoolean".equals(methodRef.name()) && "(Ljava/lang/Object;)Z".equals(methodRef.descriptor())
                 || "getByte".equals(methodRef.name()) && "(Ljava/lang/Object;)B".equals(methodRef.descriptor())
                 || "getShort".equals(methodRef.name()) && "(Ljava/lang/Object;)S".equals(methodRef.descriptor())
