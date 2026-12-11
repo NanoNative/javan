@@ -65,9 +65,10 @@ Closed-world support includes:
   constructed `AtomicInteger` and `AtomicLong` values. An exact `checkcast Number` preserves
   accepted identity and null and transports `ClassCastException` for rejected values. Other raw
   `checkcast` targets, `Number[]` opcodes and application `Number` or atomic subclasses remain
-  outside this slice. `Number.intValue()` supports those six wrappers and direct atomic values,
-  including Java narrowing, floating-point conversion and null-receiver behavior. Other
-  `Number` conversions and application subclass dispatch remain outside this scope.
+  outside this slice. `Number.intValue()` and `Number.longValue()` support those six wrappers
+  and direct atomic values, including Java narrowing, floating-point conversion and
+  null-receiver behavior. Other `Number` conversions and application subclass dispatch remain
+  outside this scope.
 - Declared/public method lookup, supported metadata and access checks, and generated
   application `Method.invoke` with dispatch, supported boxing/widening and wrapped causes.
   Metadata-only platform methods are not automatically invocable.

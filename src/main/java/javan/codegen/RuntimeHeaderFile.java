@@ -914,6 +914,7 @@ final class RuntimeHeaderFile {
         int javan_character_char_value(void* value);
         int javan_is_supported_number(void* value);
         int javan_number_int_value(void* value);
+        long long javan_number_long_value(void* value);
         int javan_boolean_equals(void* left, void* right);
         void* javan_duration_of_millis(long long millis);
         void* javan_duration_of_seconds(long long seconds);

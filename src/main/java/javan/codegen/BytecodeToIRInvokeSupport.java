@@ -2542,6 +2542,15 @@ final class BytecodeToIRInvokeSupport {
             )));
             return true;
         }
+        if ("java/lang/Number".equals(methodRef.owner())
+            && "longValue".equals(methodRef.name())
+            && "()J".equals(methodRef.descriptor())) {
+            stack.add(StackValue.longExpression(IrExpression.longCall(
+                "javan_number_long_value",
+                List.of(popObject(classFile, method, stack))
+            )));
+            return true;
+        }
         if ("java/lang/Integer".equals(methodRef.owner()) && "intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor())) {
             stack.add(StackValue.intExpression(IrExpression.intCall("javan_integer_int_value", List.of(popObject(classFile, method, stack)))));
             return true;
