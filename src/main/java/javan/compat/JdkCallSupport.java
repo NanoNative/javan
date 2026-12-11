@@ -458,6 +458,7 @@ public final class JdkCallSupport {
         runtime("Integer.intValue", "java/lang/Integer", "intValue", "()I"),
         runtime("Number.intValue", "java/lang/Number", "intValue", "()I"),
         runtime("Number.longValue", "java/lang/Number", "longValue", "()J"),
+        runtime("Number.floatValue", "java/lang/Number", "floatValue", "()F"),
         runtime("Number.doubleValue", "java/lang/Number", "doubleValue", "()D"),
         runtime(
             "Integer.describeConstable",
@@ -2177,6 +2178,7 @@ public final class JdkCallSupport {
             case "java/lang/Integer" -> "intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor());
             case "java/lang/Number" -> ("intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor()))
                 || ("longValue".equals(methodRef.name()) && "()J".equals(methodRef.descriptor()))
+                || ("floatValue".equals(methodRef.name()) && "()F".equals(methodRef.descriptor()))
                 || ("doubleValue".equals(methodRef.name()) && "()D".equals(methodRef.descriptor()));
             case "java/lang/Long" -> "longValue".equals(methodRef.name()) && "()J".equals(methodRef.descriptor());
             case "java/lang/Float" -> "floatValue".equals(methodRef.name()) && "()F".equals(methodRef.descriptor());

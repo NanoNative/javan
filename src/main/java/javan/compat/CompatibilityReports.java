@@ -459,6 +459,7 @@ public final class CompatibilityReports {
             pass("number-checkcast"),
             pass("number-int-value"),
             pass("number-long-value"),
+            pass("number-float-value"),
             pass("number-double-value"),
             pass("boolean-basic"),
             pass("static-fields"),

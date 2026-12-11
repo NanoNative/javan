@@ -1530,6 +1530,59 @@ final class RuntimeFilesTest {
     }
 
     @Test
+    void runtimeNumberFloatValueUsesJavaRoundingUnderUpwardRounding() throws Exception {
+        final String stdout = runRuntimeBoundaryProbe("""
+            #include "javan_runtime.h"
+            #include <fenv.h>
+            #include <stdint.h>
+            #include <stdio.h>
+            #include <string.h>
+
+            #pragma STDC FENV_ACCESS ON
+
+            static unsigned int raw_bits(float value) {
+                uint32_t bits = UINT32_C(0);
+                memcpy(&bits, &value, sizeof(bits));
+                return (unsigned int) bits;
+            }
+
+            int main(void) {
+                void* integer = 0;
+                void* atomic = 0;
+                void** roots[] = {
+                    (void**) &integer,
+                    (void**) &atomic
+                };
+                javan_register_static_roots(0, 0);
+                javan_root_frame_push(roots, 2);
+                integer = javan_integer_value_of(16777217);
+                atomic = javan_atomic_integer_new();
+                javan_atomic_integer_init(atomic, 16777217);
+                javan_gc_collect();
+            #if defined(FE_UPWARD)
+                if (fesetround(FE_UPWARD) == 0) {
+                    printf("%08x\\n", raw_bits(javan_number_float_value(integer)));
+                    printf("%08x\\n", raw_bits(javan_number_float_value(atomic)));
+                    printf("%d\\n", fegetround() == FE_UPWARD ? 1 : 0);
+                    javan_root_frame_pop(roots);
+                    return 0;
+                }
+            #endif
+                javan_root_frame_pop(roots);
+                puts("fenv-unavailable");
+                return 0;
+            }
+            """, "512", fenvLinkInputs());
+
+        assumeTrue(!stdout.equals("fenv-unavailable\n"), "C fenv cannot set FE_UPWARD");
+        assertThat(stdout).isEqualTo("""
+            4b800000
+            4b800000
+            1
+            """);
+    }
+
+    @Test
     void runtimeSetEqualsReturnsTrueForIdentity() throws Exception {
         final String stdout = runRuntimeBoundaryProbe("""
             #include "javan_runtime.h"

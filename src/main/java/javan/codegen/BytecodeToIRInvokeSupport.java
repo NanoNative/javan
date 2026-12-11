@@ -2552,6 +2552,15 @@ final class BytecodeToIRInvokeSupport {
             return true;
         }
         if ("java/lang/Number".equals(methodRef.owner())
+            && "floatValue".equals(methodRef.name())
+            && "()F".equals(methodRef.descriptor())) {
+            stack.add(StackValue.floatExpression(IrExpression.floatCall(
+                "javan_number_float_value",
+                List.of(popObject(classFile, method, stack))
+            )));
+            return true;
+        }
+        if ("java/lang/Number".equals(methodRef.owner())
             && "doubleValue".equals(methodRef.name())
             && "()D".equals(methodRef.descriptor())) {
             stack.add(StackValue.doubleExpression(IrExpression.doubleCall(

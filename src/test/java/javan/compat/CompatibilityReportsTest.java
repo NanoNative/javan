@@ -196,6 +196,7 @@ final class CompatibilityReportsTest {
             "| `number-checkcast` | pass |",
             "| `number-int-value` | pass |",
             "| `number-long-value` | pass |",
+            "| `number-float-value` | pass |",
             "| `number-double-value` | pass |",
             "| `enum-basic` | pass |",
             "| `enum-ordinal` | pass |",
@@ -712,10 +713,10 @@ final class CompatibilityReportsTest {
             "A broad JDK-compatibility release must report:",
             "The first native release is scenario-bounded.",
             "not a release-completion percentage.",
-            "| support rows | 408 |",
-            "| pass rows | 406 |",
+            "| support rows | 409 |",
+            "| pass rows | 407 |",
             "| scoped rows | 2 |",
-            "| accounted rows | 406 |",
+            "| accounted rows | 407 |",
             "| unaccounted rows | 2 |"
         );
         assertThat(matrix).contains(

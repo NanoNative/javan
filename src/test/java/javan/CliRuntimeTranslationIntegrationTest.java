@@ -9392,6 +9392,69 @@ final class CliRuntimeTranslationIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void numberFloatValueBuildsAndMatchesJvmOutput() throws Exception {
+        final Path project = project("number-float-value");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            import java.util.concurrent.atomic.AtomicInteger;
+            import java.util.concurrent.atomic.AtomicLong;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static float floatValue(final Number value) {
+                    return value.floatValue();
+                }
+
+                public static void main(final String[] args) {
+                    final long midpoint = (1L << 60) + (1L << 36);
+                    System.out.println(floatValue(Byte.valueOf((byte) -128)) == -128.0f);
+                    System.out.println(floatValue(Short.valueOf((short) -32768)) == -32768.0f);
+                    System.out.println(floatValue(Integer.valueOf(16777217)) == 16777216.0f);
+                    System.out.println(floatValue(Long.valueOf(midpoint + 1L)) > 0x1.0p60f);
+                    System.out.println(floatValue(Float.valueOf(-4.75f)) == -4.75f);
+                    System.out.println(floatValue(Double.valueOf(Double.POSITIVE_INFINITY)) == Float.POSITIVE_INFINITY);
+                    System.out.println(floatValue(Double.valueOf(Double.NEGATIVE_INFINITY)) == Float.NEGATIVE_INFINITY);
+                    System.out.println(1.0f / floatValue(Double.valueOf(Double.MIN_VALUE)) == Float.POSITIVE_INFINITY);
+                    System.out.println(1.0f / floatValue(Double.valueOf(-0.0d)) == Float.NEGATIVE_INFINITY);
+                    System.out.println(Float.isNaN(floatValue(Double.valueOf(Double.NaN))));
+                    System.out.println(floatValue(new AtomicInteger(16777217)) == 16777216.0f);
+                    System.out.println(floatValue(new AtomicLong(midpoint + 1L)) > 0x1.0p60f);
+                    try {
+                        System.out.println(floatValue(null));
+                    } catch (final NullPointerException expected) {
+                        System.out.println("null");
+                    }
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun run = run(tempDir, "build", project.toString());
+
+        assertThat(run.exitCode()).as(run.stderr()).isZero();
+        assertThat(process(project, List.of(project.resolve(".javan/bin/number-float-value").toString())).stdout())
+            .isEqualTo(jvmOutput)
+            .isEqualTo("""
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                true
+                null
+                """);
+    }
+
+    @Test
     void longToFloatBuildsAndMatchesJvmOutput() throws Exception {
         final Path project = project("long-to-float");
         writeJava(project, "com.acme.Main", """
