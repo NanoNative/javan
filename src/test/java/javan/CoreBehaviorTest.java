@@ -1781,8 +1781,8 @@ final class CoreBehaviorTest {
     }
 
     @Test
-    void staticVerifierKeepsNumberArrayInstanceofUnsupported() {
-        final List<Diagnostic> diagnostics = verifyInstanceOf(Map.of(), "[Ljava/lang/Number;", true);
+    void staticVerifierKeepsMultidimensionalNumberArrayInstanceofUnsupported() {
+        final List<Diagnostic> diagnostics = verifyInstanceOf(Map.of(), "[[Ljava/lang/Number;", true);
 
         assertThat(diagnostics).hasSize(1);
         assertThat(diagnostics.getFirst().code()).isEqualTo("JAVAN045");

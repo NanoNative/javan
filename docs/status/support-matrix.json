@@ -11,8 +11,8 @@
     "rule": "a broad JDK-compatibility release requires zero unknown leftovers; the first native release is scenario-bounded and requires declared reachable behavior to be supported or rejected"
   },
   "counts": {
-    "rows": 411,
-    "pass": 409,
+    "rows": 412,
+    "pass": 410,
     "scoped": 2,
     "target": 0,
     "rejected": 0
@@ -40,6 +40,7 @@
     {"feature": "boxed-number-instanceof", "jdk25": "pass"},
     {"feature": "atomic-number-type-identity", "jdk25": "pass"},
     {"feature": "number-checkcast", "jdk25": "pass"},
+    {"feature": "number-array-type-operations", "jdk25": "pass"},
     {"feature": "number-byte-short-value", "jdk25": "pass"},
     {"feature": "number-int-value", "jdk25": "pass"},
     {"feature": "number-long-value", "jdk25": "pass"},

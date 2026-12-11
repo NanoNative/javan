@@ -6685,7 +6685,7 @@ public final class StaticVerifier {
         if ("java/lang/Object".equals(target)) {
             return false;
         }
-        if ("java/lang/Number".equals(target)) {
+        if (JdkCallSupport.isNumberRuntimeTypeTarget(target)) {
             return false;
         }
         if (isSupportedWrapperTarget(target)) {
@@ -7329,8 +7329,8 @@ public final class StaticVerifier {
         final int reachable
     ) {
         final String target = instruction.className().orElse("unknown");
-        final String reason = "The current runtime only has deterministic instanceof support for application classes, supported boxed primitive wrappers, Number, primitive arrays, Object[], and the built-in Collection/Map runtime objects.";
-        final String fix = "Keep instanceof targets to application classes/interfaces, Object, Number, primitive arrays, Object[], supported wrappers, or the currently admitted Collection/Map runtime targets.";
+        final String reason = "The current runtime only has deterministic instanceof support for application classes, supported boxed primitive wrappers, Number, one-dimensional Number[], primitive arrays, Object[], and the built-in Collection/Map runtime objects.";
+        final String fix = "Keep instanceof targets to application classes/interfaces, Object, Number, one-dimensional Number[], primitive arrays, Object[], supported wrappers, or the currently admitted Collection/Map runtime targets.";
         if (reachable == 1) {
             return error(classFile, method, "JAVAN045", "unsupported instanceof target", target, reason, fix);
         }

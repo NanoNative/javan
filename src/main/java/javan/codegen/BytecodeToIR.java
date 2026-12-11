@@ -1077,7 +1077,7 @@ public final class BytecodeToIR {
             }
             if (instruction.opcode() == 192
                 && instruction.className().isPresent()
-                && "java/lang/Number".equals(instruction.className().orElseThrow())
+                && JdkCallSupport.isNumberRuntimeTypeTarget(instruction.className().orElseThrow())
                 && !caughtBy(classes, method, instruction.offset(), "java/lang/ClassCastException")) {
                 result.add("java/lang/ClassCastException");
             }

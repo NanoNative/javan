@@ -21,6 +21,175 @@ import static org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD;
 @NativeTest
 final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegrationSupport {
     @Test
+    void numberArrayInstanceofUsesModeledCovariance() throws Exception {
+        final Path project = project("number-array-instanceof");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            import java.util.concurrent.atomic.AtomicInteger;
+            import java.util.concurrent.atomic.AtomicLong;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static Object freshIntegerArray() {
+                    return new Integer[1];
+                }
+
+                private static boolean numericArray(final Object value) {
+                    return value instanceof Number[];
+                }
+
+                public static void main(final String[] args) {
+                    int accepted = 0;
+                    if (numericArray(new Number[0])) accepted++;
+                    if (numericArray(new Byte[0])) accepted++;
+                    if (numericArray(new Short[0])) accepted++;
+                    if (numericArray(freshIntegerArray())) accepted++;
+                    if (numericArray(new Long[0])) accepted++;
+                    if (numericArray(new Float[0])) accepted++;
+                    if (numericArray(new Double[0])) accepted++;
+                    if (numericArray(new AtomicInteger[0])) accepted++;
+                    if (numericArray(new AtomicLong[0])) accepted++;
+                    System.out.println(accepted);
+                    System.out.println(numericArray(new Boolean[0]));
+                    System.out.println(numericArray(new Character[0]));
+                    System.out.println(numericArray(new String[0]));
+                    System.out.println(numericArray(new Object[0]));
+                    System.out.println(numericArray(new int[0]));
+                    System.out.println(numericArray(new Integer[0][0]));
+                    System.out.println(numericArray(new Number[0][0]));
+                    System.out.println(numericArray(null));
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            9
+            false
+            false
+            false
+            false
+            false
+            false
+            false
+            false
+            """);
+    }
+
+    @Test
+    void numberArrayCheckcastPreservesIdentityAndTransportsFailures() throws Exception {
+        final Path project = project("number-array-checkcast");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            import java.util.concurrent.atomic.AtomicInteger;
+            import java.util.concurrent.atomic.AtomicLong;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static Object freshIntegerArray() {
+                    return new Integer[] { 7 };
+                }
+
+                private static Number[] cast(final Object value) {
+                    return (Number[]) value;
+                }
+
+                private static Number[] caller(final Object value) {
+                    return cast(value);
+                }
+
+                private static boolean identity(final Object value) {
+                    return caller(value) == value;
+                }
+
+                private static boolean rejected(final Object value) {
+                    try {
+                        caller(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    int identities = 0;
+                    if (identity(new Number[0])) identities++;
+                    if (identity(new Byte[0])) identities++;
+                    if (identity(new Short[0])) identities++;
+                    if (identity(freshIntegerArray())) identities++;
+                    if (identity(new Long[0])) identities++;
+                    if (identity(new Float[0])) identities++;
+                    if (identity(new Double[0])) identities++;
+                    if (identity(new AtomicInteger[0])) identities++;
+                    if (identity(new AtomicLong[0])) identities++;
+                    System.out.println(identities);
+                    System.out.println(caller(null) == null);
+
+                    int failures = 0;
+                    if (rejected(new Boolean[0])) failures++;
+                    if (rejected(new Character[0])) failures++;
+                    if (rejected(new String[0])) failures++;
+                    if (rejected(new Object[0])) failures++;
+                    if (rejected(new int[0])) failures++;
+                    if (rejected(new Integer[0][0])) failures++;
+                    if (rejected(new Number[0][0])) failures++;
+                    System.out.println(failures);
+
+                    final Integer[] afterFailure = new Integer[] { 11 };
+                    System.out.println(caller(afterFailure) == afterFailure);
+                    System.out.println(caller(afterFailure)[0].intValue());
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project)).isEqualTo(jvmOutput).isEqualTo("""
+            9
+            true
+            7
+            true
+            11
+            """);
+    }
+
+    @Test
+    void uncaughtNumberArrayCheckcastFailsAtNativeBoundary() throws Exception {
+        final Path project = project("number-array-checkcast-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static Number[] cast(final Object value) {
+                    return (Number[]) value;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(cast(new String[0]).length);
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEmpty();
+        assertThat(result.stderr()).contains("java/lang/ClassCastException");
+    }
+
+    @Test
     void numberCheckcastPreservesIdentityAndTransportsFailures() throws Exception {
         final Path project = project("number-checkcast");
         writeJava(project, "com.acme.Main", """

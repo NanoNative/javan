@@ -1899,7 +1899,17 @@ public final class JdkCallSupport {
     public static boolean isRuntimeCheckcastTarget(final String target) {
         return "java/lang/String".equals(target)
             || "java/lang/Object".equals(target)
-            || "java/lang/Number".equals(target);
+            || isNumberRuntimeTypeTarget(target);
+    }
+
+    /**
+     * Returns whether the target uses the modeled Number relation for direct type operations.
+     *
+     * @param target JVM internal target name
+     * @return true for scalar Number or one-dimensional Number arrays
+     */
+    public static boolean isNumberRuntimeTypeTarget(final String target) {
+        return "java/lang/Number".equals(target) || "[Ljava/lang/Number;".equals(target);
     }
 
     /**
