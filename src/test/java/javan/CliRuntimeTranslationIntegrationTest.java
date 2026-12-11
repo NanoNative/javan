@@ -9266,6 +9266,89 @@ final class CliRuntimeTranslationIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void numberByteAndShortValuesBuildAndMatchJvmOutput() throws Exception {
+        final Path project = project("number-byte-short-value");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            import java.util.concurrent.atomic.AtomicInteger;
+            import java.util.concurrent.atomic.AtomicLong;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static byte byteValue(final Number value) {
+                    return value.byteValue();
+                }
+
+                private static short shortValue(final Number value) {
+                    return value.shortValue();
+                }
+
+                private static void printValues(final Number value) {
+                    System.out.println(byteValue(value));
+                    System.out.println(shortValue(value));
+                }
+
+                public static void main(final String[] args) {
+                    printValues(Byte.valueOf((byte) -128));
+                    printValues(Short.valueOf((short) 129));
+                    printValues(Integer.valueOf(65535));
+                    printValues(Long.valueOf(0x00000000ffff8000L));
+                    printValues(Float.valueOf(Float.POSITIVE_INFINITY));
+                    printValues(Float.valueOf(Float.NaN));
+                    printValues(Double.valueOf(Double.NEGATIVE_INFINITY));
+                    printValues(Double.valueOf(Double.NaN));
+                    printValues(new AtomicInteger(257));
+                    printValues(new AtomicLong(4294967295L));
+                    try {
+                        System.out.println(byteValue(null));
+                    } catch (final NullPointerException expected) {
+                        System.out.println("byte-null");
+                    }
+                    try {
+                        System.out.println(shortValue(null));
+                    } catch (final NullPointerException expected) {
+                        System.out.println("short-null");
+                    }
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun run = run(tempDir, "build", project.toString());
+
+        assertThat(run.exitCode()).as(run.stderr()).isZero();
+        assertThat(process(project, List.of(project.resolve(".javan/bin/number-byte-short-value").toString())).stdout())
+            .isEqualTo(jvmOutput)
+            .isEqualTo("""
+                -128
+                -128
+                -127
+                129
+                -1
+                -1
+                0
+                -32768
+                -1
+                -1
+                0
+                0
+                0
+                0
+                0
+                0
+                1
+                257
+                -1
+                -1
+                byte-null
+                short-null
+                """);
+    }
+
+    @Test
     void numberLongValueBuildsAndMatchesJvmOutput() throws Exception {
         final Path project = project("number-long-value");
         writeJava(project, "com.acme.Main", """

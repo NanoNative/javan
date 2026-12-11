@@ -2533,6 +2533,19 @@ final class BytecodeToIRInvokeSupport {
             stack.add(StackValue.intExpression(IrExpression.intCall(function, List.of(value))));
             return true;
         }
+        final boolean numberByteValue = "java/lang/Number".equals(methodRef.owner())
+            && "byteValue".equals(methodRef.name()) && "()B".equals(methodRef.descriptor());
+        final boolean numberShortValue = "java/lang/Number".equals(methodRef.owner())
+            && "shortValue".equals(methodRef.name()) && "()S".equals(methodRef.descriptor());
+        if (numberByteValue || numberShortValue) {
+            final IrExpression intValue = IrExpression.intCall(
+                "javan_number_int_value",
+                List.of(popObject(classFile, method, stack))
+            );
+            final String narrowing = numberByteValue ? "javan_i2b" : "javan_i2s";
+            stack.add(StackValue.intExpression(IrExpression.intCall(narrowing, List.of(intValue))));
+            return true;
+        }
         if ("java/lang/Number".equals(methodRef.owner())
             && "intValue".equals(methodRef.name())
             && "()I".equals(methodRef.descriptor())) {
