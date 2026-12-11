@@ -16,7 +16,6 @@ case "$(uname -s)" in
 esac
 
 OUTPUT=${1:-dist/javan$BOOTSTRAP_SUFFIX}
-VERSION=$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
 GENERATION=${JAVAN_BOOTSTRAP_GENERATION:-3}
 SOURCE=${JAVAN_BOOTSTRAP_SOURCE:-}
 case "$GENERATION" in
@@ -47,17 +46,17 @@ if [ "$REUSE_TARGET" = "true" ]; then
     exit 1
   fi
 else
+  VERSION=$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
+  if [ -z "$VERSION" ]; then
+    printf '%s\n' "Could not resolve the Maven project version." >&2
+    exit 1
+  fi
   ./mvnw -q -DskipTests clean package
-fi
-mkdir -p "$(dirname -- "$OUTPUT")"
-JAR="target/javan-$VERSION.jar"
-if [ -z "$VERSION" ]; then
-  printf '%s\n' "Could not resolve the Maven project version." >&2
-  exit 1
-fi
-if [ "$REUSE_TARGET" != "true" ] && [ ! -f "$JAR" ]; then
-  printf '%s\n' "No packaged javan jar found in target/." >&2
-  exit 1
+  JAR="target/javan-$VERSION.jar"
+  if [ ! -f "$JAR" ]; then
+    printf '%s\n' "No packaged javan jar found in target/." >&2
+    exit 1
+  fi
 fi
 mkdir -p "$(dirname -- "$OUTPUT")"
 if [ -n "$SOURCE" ]; then

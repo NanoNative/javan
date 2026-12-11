@@ -161,16 +161,15 @@ Routine edit feedback uses the depths in [Testing](testing.md#local-verification
 ## Release Versioning
 
 Maven owns versioning. Local builds keep the POM default `1.0.0` and need no source edit. CI
-resolves the UTC date once, then runs Maven `versions:set` inside its disposable checkout before
-building. Main builds use `YYYY.M.D-SNAPSHOT`; manual releases use `YYYY.M.D`. Month and day
-have no leading zeroes, matching the shared Java workflows and SemVer numeric identifiers. The changed
-POM exists only in that workflow workspace: CI does not commit or push the version change.
-Maven filters the resulting `project.version` into the generated `javan.cli.Version` source.
-`versions:set` is resolved only when CI invokes it, so the Versions plugin is not part of the
-normal project build. No version-setting script or manual POM bump is required. The repository
-wrapper owns the Maven version; `project.build.outputTimestamp` comes from the verified
-Git commit time for reproducible archives. CI passes the same timestamp to the detached
-publication job.
+resolves the UTC date once. Main builds use `YYYY.M.D-SNAPSHOT`, and manual releases use
+`YYYY.M.D`. Month and day have no leading zeroes, matching the shared Java workflows and
+SemVer numeric identifiers.
+
+Native proof jobs supply the resolved version as `-Dproject.version` when Maven filters
+the generated `javan.cli.Version` source. The Maven publishing job sets the artifact
+coordinates with `versions:set` in its disposable checkout. The repository wrapper owns the
+Maven version. CI passes `project.build.outputTimestamp` from the verified Git commit time
+to the detached publication job for reproducible archives.
 
 CI reads the project Java version through `java-info-action` and invokes the repository Maven
 wrapper. [Testing](testing.md#generated-compatibility-status) owns compatibility-refresh rules.

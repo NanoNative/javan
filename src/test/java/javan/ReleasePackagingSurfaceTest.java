@@ -61,6 +61,9 @@ final class ReleasePackagingSurfaceTest extends CliIntegrationSupport {
         assertThat(Files.readString(BUILD_COMMON))
             .contains("versions:set -DnewVersion=\"$RELEASE_VERSION\" -DgenerateBackupPoms=false")
             .doesNotContain("set-version.sh");
+        assertThat(Files.readString(NATIVE_PROOF))
+            .contains("\"-Dproject.version=$JAVAN_VERSION\" -DskipTests compile test-compile")
+            .doesNotContain("versions-maven-plugin", "versions:set");
     }
 
     @Test
@@ -705,8 +708,7 @@ final class ReleasePackagingSurfaceTest extends CliIntegrationSupport {
                 #!/bin/sh
                 set -eu
                 case "$*" in
-                  *help:evaluate*) printf '1.0.0\\n'; exit 0 ;;
-                  '-q clean verify'|'-q -DskipTests clean package') ;;
+                  '-q clean verify') ;;
                   *) printf 'Unexpected Maven arguments: %s\\n' "$*" >&2; exit 1 ;;
                 esac
                 printf '%s\\n' "$*" >> maven-preparations.log
@@ -794,14 +796,14 @@ final class ReleasePackagingSurfaceTest extends CliIntegrationSupport {
     }
 
     @Test
-    void buildScriptAllowsReuseTargetWithoutPackagedJar() throws Exception {
+    void freshBuildRequiresAMavenVersionAndPackagedJar() throws Exception {
         final String script = Files.readString(Path.of("scripts/build.sh"));
 
         assertThat(script)
             .contains("VERSION=$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)")
             .contains("if [ \"$REUSE_TARGET\" = \"true\" ]; then")
             .contains("Missing target/classes/javan/Main.class for JAVAN_BUILD_REUSE_TARGET=true.")
-            .contains("if [ \"$REUSE_TARGET\" != \"true\" ] && [ ! -f \"$JAR\" ]; then")
+            .contains("if [ ! -f \"$JAR\" ]; then")
             .contains("No packaged javan jar found in target/.");
     }
 
