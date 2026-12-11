@@ -2533,53 +2533,28 @@ final class BytecodeToIRInvokeSupport {
             stack.add(StackValue.intExpression(IrExpression.intCall(function, List.of(value))));
             return true;
         }
-        final boolean numberByteValue = "java/lang/Number".equals(methodRef.owner())
-            && "byteValue".equals(methodRef.name()) && "()B".equals(methodRef.descriptor());
-        final boolean numberShortValue = "java/lang/Number".equals(methodRef.owner())
-            && "shortValue".equals(methodRef.name()) && "()S".equals(methodRef.descriptor());
-        if (numberByteValue || numberShortValue) {
-            final IrExpression intValue = IrExpression.intCall(
-                "javan_number_int_value",
-                List.of(popObject(classFile, method, stack))
-            );
-            final String narrowing = numberByteValue ? "javan_i2b" : "javan_i2s";
-            stack.add(StackValue.intExpression(IrExpression.intCall(narrowing, List.of(intValue))));
-            return true;
-        }
-        if ("java/lang/Number".equals(methodRef.owner())
-            && "intValue".equals(methodRef.name())
-            && "()I".equals(methodRef.descriptor())) {
-            stack.add(StackValue.intExpression(IrExpression.intCall(
-                "javan_number_int_value",
-                List.of(popObject(classFile, method, stack))
-            )));
-            return true;
-        }
-        if ("java/lang/Number".equals(methodRef.owner())
-            && "longValue".equals(methodRef.name())
-            && "()J".equals(methodRef.descriptor())) {
-            stack.add(StackValue.longExpression(IrExpression.longCall(
-                "javan_number_long_value",
-                List.of(popObject(classFile, method, stack))
-            )));
-            return true;
-        }
-        if ("java/lang/Number".equals(methodRef.owner())
-            && "floatValue".equals(methodRef.name())
-            && "()F".equals(methodRef.descriptor())) {
-            stack.add(StackValue.floatExpression(IrExpression.floatCall(
-                "javan_number_float_value",
-                List.of(popObject(classFile, method, stack))
-            )));
-            return true;
-        }
-        if ("java/lang/Number".equals(methodRef.owner())
-            && "doubleValue".equals(methodRef.name())
-            && "()D".equals(methodRef.descriptor())) {
-            stack.add(StackValue.doubleExpression(IrExpression.doubleCall(
-                "javan_number_double_value",
-                List.of(popObject(classFile, method, stack))
-            )));
+        if (JdkCallSupport.isNumberPrimitiveValueAccess(methodRef)) {
+            final IrExpression receiver = popObject(classFile, method, stack);
+            switch (methodRef.name()) {
+                case "byteValue", "shortValue" -> {
+                    final IrExpression intValue = IrExpression.intCall("javan_number_int_value", List.of(receiver));
+                    final String narrowing = "byteValue".equals(methodRef.name()) ? "javan_i2b" : "javan_i2s";
+                    stack.add(StackValue.intExpression(IrExpression.intCall(narrowing, List.of(intValue))));
+                }
+                case "intValue" -> stack.add(StackValue.intExpression(
+                    IrExpression.intCall("javan_number_int_value", List.of(receiver))
+                ));
+                case "longValue" -> stack.add(StackValue.longExpression(
+                    IrExpression.longCall("javan_number_long_value", List.of(receiver))
+                ));
+                case "floatValue" -> stack.add(StackValue.floatExpression(
+                    IrExpression.floatCall("javan_number_float_value", List.of(receiver))
+                ));
+                case "doubleValue" -> stack.add(StackValue.doubleExpression(
+                    IrExpression.doubleCall("javan_number_double_value", List.of(receiver))
+                ));
+                default -> throw new IllegalStateException("Unsupported Number conversion: " + methodRef.display());
+            }
             return true;
         }
         if ("java/lang/Integer".equals(methodRef.owner()) && "intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor())) {

@@ -326,6 +326,12 @@ public final class JdkCallSupport {
         runtime("AtomicInteger.decrementAndGet", "java/util/concurrent/atomic/AtomicInteger", "decrementAndGet", "()I"),
         runtime("AtomicInteger.addAndGet", "java/util/concurrent/atomic/AtomicInteger", "addAndGet", "(I)I"),
         runtime("AtomicInteger.getAndAdd", "java/util/concurrent/atomic/AtomicInteger", "getAndAdd", "(I)I"),
+        runtime("AtomicInteger.byteValue", "java/util/concurrent/atomic/AtomicInteger", "byteValue", "()B"),
+        runtime("AtomicInteger.shortValue", "java/util/concurrent/atomic/AtomicInteger", "shortValue", "()S"),
+        runtime("AtomicInteger.intValue", "java/util/concurrent/atomic/AtomicInteger", "intValue", "()I"),
+        runtime("AtomicInteger.longValue", "java/util/concurrent/atomic/AtomicInteger", "longValue", "()J"),
+        runtime("AtomicInteger.floatValue", "java/util/concurrent/atomic/AtomicInteger", "floatValue", "()F"),
+        runtime("AtomicInteger.doubleValue", "java/util/concurrent/atomic/AtomicInteger", "doubleValue", "()D"),
         runtime("AtomicLong.<init>", "java/util/concurrent/atomic/AtomicLong", "<init>", "()V", "(J)V"),
         runtime("AtomicLong.get", "java/util/concurrent/atomic/AtomicLong", "get", "()J"),
         runtime("AtomicLong.set", "java/util/concurrent/atomic/AtomicLong", "set", "(J)V"),
@@ -333,6 +339,12 @@ public final class JdkCallSupport {
         runtime("AtomicLong.decrementAndGet", "java/util/concurrent/atomic/AtomicLong", "decrementAndGet", "()J"),
         runtime("AtomicLong.addAndGet", "java/util/concurrent/atomic/AtomicLong", "addAndGet", "(J)J"),
         runtime("AtomicLong.getAndAdd", "java/util/concurrent/atomic/AtomicLong", "getAndAdd", "(J)J"),
+        runtime("AtomicLong.byteValue", "java/util/concurrent/atomic/AtomicLong", "byteValue", "()B"),
+        runtime("AtomicLong.shortValue", "java/util/concurrent/atomic/AtomicLong", "shortValue", "()S"),
+        runtime("AtomicLong.intValue", "java/util/concurrent/atomic/AtomicLong", "intValue", "()I"),
+        runtime("AtomicLong.longValue", "java/util/concurrent/atomic/AtomicLong", "longValue", "()J"),
+        runtime("AtomicLong.floatValue", "java/util/concurrent/atomic/AtomicLong", "floatValue", "()F"),
+        runtime("AtomicLong.doubleValue", "java/util/concurrent/atomic/AtomicLong", "doubleValue", "()D"),
         runtime("AtomicReference.<init>", "java/util/concurrent/atomic/AtomicReference", "<init>", "()V", "(Ljava/lang/Object;)V"),
         runtime("AtomicReference.get", "java/util/concurrent/atomic/AtomicReference", "get", "()Ljava/lang/Object;"),
         runtime("AtomicReference.compareAndSet", "java/util/concurrent/atomic/AtomicReference", "compareAndSet", "(Ljava/lang/Object;Ljava/lang/Object;)Z"),
@@ -2178,17 +2190,33 @@ public final class JdkCallSupport {
             case "java/lang/Short" -> "shortValue".equals(methodRef.name()) && "()S".equals(methodRef.descriptor());
             case "java/lang/Character" -> "charValue".equals(methodRef.name()) && "()C".equals(methodRef.descriptor());
             case "java/lang/Integer" -> "intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor());
-            case "java/lang/Number" -> ("byteValue".equals(methodRef.name()) && "()B".equals(methodRef.descriptor()))
-                || ("shortValue".equals(methodRef.name()) && "()S".equals(methodRef.descriptor()))
-                || ("intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor()))
-                || ("longValue".equals(methodRef.name()) && "()J".equals(methodRef.descriptor()))
-                || ("floatValue".equals(methodRef.name()) && "()F".equals(methodRef.descriptor()))
-                || ("doubleValue".equals(methodRef.name()) && "()D".equals(methodRef.descriptor()));
+            case "java/lang/Number", "java/util/concurrent/atomic/AtomicInteger",
+                "java/util/concurrent/atomic/AtomicLong" -> isNumberPrimitiveValueAccess(methodRef);
             case "java/lang/Long" -> "longValue".equals(methodRef.name()) && "()J".equals(methodRef.descriptor());
             case "java/lang/Float" -> "floatValue".equals(methodRef.name()) && "()F".equals(methodRef.descriptor());
             case "java/lang/Double" -> "doubleValue".equals(methodRef.name()) && "()D".equals(methodRef.descriptor());
             default -> false;
         };
+    }
+
+    /**
+     * Identifies a supported Number conversion on Number or a directly modeled atomic owner.
+     *
+     * @param methodRef referenced JDK method
+     * @return whether the call uses the shared Number conversion runtime
+     */
+    public static boolean isNumberPrimitiveValueAccess(final MethodRef methodRef) {
+        if (!("java/lang/Number".equals(methodRef.owner())
+            || "java/util/concurrent/atomic/AtomicInteger".equals(methodRef.owner())
+            || "java/util/concurrent/atomic/AtomicLong".equals(methodRef.owner()))) {
+            return false;
+        }
+        return ("byteValue".equals(methodRef.name()) && "()B".equals(methodRef.descriptor()))
+            || ("shortValue".equals(methodRef.name()) && "()S".equals(methodRef.descriptor()))
+            || ("intValue".equals(methodRef.name()) && "()I".equals(methodRef.descriptor()))
+            || ("longValue".equals(methodRef.name()) && "()J".equals(methodRef.descriptor()))
+            || ("floatValue".equals(methodRef.name()) && "()F".equals(methodRef.descriptor()))
+            || ("doubleValue".equals(methodRef.name()) && "()D".equals(methodRef.descriptor()));
     }
 
     /**

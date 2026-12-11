@@ -68,7 +68,8 @@ Closed-world support includes:
   outside this slice. `Number.byteValue()`, `Number.shortValue()`, `Number.intValue()`,
   `Number.longValue()`, `Number.floatValue()` and `Number.doubleValue()`
   support those six wrappers and direct atomic values, including Java narrowing,
-  floating-point conversion and null-receiver behavior. Application subclass dispatch remains
+  floating-point conversion and null-receiver behavior. The same six exact method references on
+  `AtomicInteger` and `AtomicLong` use these conversions. Application subclass dispatch remains
   outside this scope.
 - Declared/public method lookup, supported metadata and access checks, and generated
   application `Method.invoke` with dispatch, supported boxing/widening and wrapped causes.

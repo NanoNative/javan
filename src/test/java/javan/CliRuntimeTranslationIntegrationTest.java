@@ -9803,6 +9803,91 @@ final class CliRuntimeTranslationIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void directAtomicNumberConversionsBuildAndMatchJvmOutput() throws Exception {
+        final Path project = project("direct-atomic-number-conversions");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            import java.util.concurrent.atomic.AtomicInteger;
+            import java.util.concurrent.atomic.AtomicLong;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static void printNullInteger() {
+                    final AtomicInteger value = null;
+                    try {
+                        System.out.println(value.intValue());
+                    } catch (final NullPointerException expected) {
+                        System.out.println("integer-null");
+                    }
+                }
+
+                private static void printNullLong() {
+                    final AtomicLong value = null;
+                    try {
+                        System.out.println(value.doubleValue());
+                    } catch (final NullPointerException expected) {
+                        System.out.println("long-null");
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final AtomicInteger integer = new AtomicInteger(-32769);
+                    System.out.println(integer.byteValue());
+                    System.out.println(integer.shortValue());
+                    System.out.println(integer.intValue());
+                    System.out.println(integer.longValue());
+                    System.out.println(integer.floatValue() == -32769.0f);
+                    System.out.println(integer.doubleValue() == -32769.0d);
+
+                    final AtomicLong longer = new AtomicLong(4294967425L);
+                    System.out.println(longer.byteValue());
+                    System.out.println(longer.shortValue());
+                    System.out.println(longer.intValue());
+                    System.out.println(longer.longValue());
+                    System.out.println(longer.floatValue() == 4294967296.0f);
+                    System.out.println(longer.doubleValue() == 4294967425.0d);
+
+                    final long midpoint = (1L << 60) + (1L << 36);
+                    System.out.println(new AtomicInteger(16777217).floatValue() == 16777216.0f);
+                    System.out.println(new AtomicLong(midpoint + 1L).floatValue() > 0x1.0p60f);
+                    System.out.println(new AtomicLong(9007199254740993L).doubleValue() == 9007199254740992.0d);
+                    printNullInteger();
+                    printNullLong();
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun run = run(tempDir, "build", project.toString());
+
+        assertThat(run.exitCode()).as(run.stderr()).isZero();
+        assertThat(process(project, List.of(project.resolve(".javan/bin/direct-atomic-number-conversions").toString())).stdout())
+            .isEqualTo(jvmOutput)
+            .isEqualTo("""
+                -1
+                32767
+                -32769
+                -32769
+                true
+                true
+                -127
+                129
+                129
+                4294967425
+                true
+                true
+                true
+                true
+                true
+                integer-null
+                long-null
+                """);
+    }
+
+    @Test
     void longToFloatBuildsAndMatchesJvmOutput() throws Exception {
         final Path project = project("long-to-float");
         writeJava(project, "com.acme.Main", """
