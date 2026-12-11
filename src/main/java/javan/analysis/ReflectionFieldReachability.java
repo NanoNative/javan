@@ -193,19 +193,18 @@ public final class ReflectionFieldReachability {
     private static boolean writesLocalSlot(final Instruction instruction, final int slot) {
         final int opcode = instruction.opcode();
         if (opcode == 196) return true;
-        int first = -1;
-        int width = 1;
-        if (opcode >= 54 && opcode <= 58 && instruction.operands().length > 0) {
-            first = instruction.operands()[0] & 0xff;
-            if (opcode == 55 || opcode == 57) width = 2;
-        } else if (opcode >= 59 && opcode <= 78) {
-            first = (opcode - 59) % 4;
+        if (opcode >= 59 && opcode <= 78) {
+            final int first = (opcode - 59) % 4;
+            if (slot == first) return true;
             final int group = (opcode - 59) / 4;
-            if (group == 1 || group == 3) width = 2;
-        } else if (opcode == 132 && instruction.operands().length > 0) {
-            first = instruction.operands()[0] & 0xff;
+            return slot == first + 1 && (group == 1 || group == 3);
         }
-        return first >= 0 && first <= slot && slot < first + width;
+        if (opcode != 132 && (opcode < 54 || opcode > 58)) return false;
+        final byte[] operands = instruction.operands();
+        if (operands.length == 0) return false;
+        final int first = operands[0] & 0xff;
+        if (slot == first) return true;
+        return slot == first + 1 && (opcode == 55 || opcode == 57);
     }
 
     private static boolean isReferenceParameterLoad(final Instruction instruction, final int slot) {
