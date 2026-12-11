@@ -1873,6 +1873,18 @@ public final class JdkCallSupport {
     }
 
     /**
+     * Returns whether the runtime can enforce an ordinary checkcast to the exact target.
+     *
+     * @param target JVM internal target name
+     * @return true when the target has runtime type enforcement and exception transport
+     */
+    public static boolean isRuntimeCheckcastTarget(final String target) {
+        return "java/lang/String".equals(target)
+            || "java/lang/Object".equals(target)
+            || "java/lang/Number".equals(target);
+    }
+
+    /**
      * Returns runtime modules required by a reachable JDK call.
      *
      * @param methodRef method reference

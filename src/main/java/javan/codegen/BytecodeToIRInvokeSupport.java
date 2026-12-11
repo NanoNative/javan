@@ -128,8 +128,7 @@ final class BytecodeToIRInvokeSupport {
         final SourceLineIndex sourceLines
     ) {
         final String target = instruction.className().orElseThrow();
-        if (!"java/lang/String".equals(target)
-            && !"java/lang/Object".equals(target)) {
+        if (!JdkCallSupport.isRuntimeCheckcastTarget(target)) {
             return false;
         }
         final String valueLocal = "object" + localDeclarations.size();

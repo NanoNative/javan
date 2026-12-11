@@ -1696,8 +1696,23 @@ public final class StaticVerifier {
 
     private static boolean boundedTypedHandlerSetCandidate(final CodeAttribute code) {
         final List<CodeException> handlers = code.exceptionTable();
-        if (handlers.size() < 2 || code.exceptionTableLength() != handlers.size()) {
+        if (handlers.isEmpty() || code.exceptionTableLength() != handlers.size()) {
             return false;
+        }
+        if (handlers.size() == 1) {
+            final CodeException handler = handlers.getFirst();
+            boolean exactNumberCheckcast = false;
+            for (final Instruction instruction : code.instructions()) {
+                if (instruction.offset() >= handler.startPc()
+                    && instruction.offset() < handler.endPc()
+                    && instruction.opcode() == 192
+                    && "java/lang/Number".equals(instruction.className().orElse(""))) {
+                    exactNumberCheckcast = true;
+                }
+            }
+            if (!exactNumberCheckcast) {
+                return false;
+            }
         }
         int previousEnd = -1;
         for (final CodeException handler : handlers) {
@@ -1721,7 +1736,7 @@ public final class StaticVerifier {
         final CodeAttribute code
     ) {
         final List<CodeException> handlers = code.exceptionTable();
-        if (handlers.size() < 2 || code.exceptionTableLength() != handlers.size()
+        if (handlers.isEmpty() || code.exceptionTableLength() != handlers.size()
             || code.maxStack() > 64 || code.maxLocals() > 256
             || !boundedHandlerEntriesAreIsolated(code, handlers)) {
             return false;
@@ -2118,11 +2133,21 @@ public final class StaticVerifier {
         if (instruction.methodRef().isPresent()) {
             return supportedBoundedProtectedCall(classes, instruction);
         }
+        if (opcode == 178 && instruction.fieldRef().isPresent()) {
+            final FieldRef target = instruction.fieldRef().orElseThrow();
+            return "java/lang/System".equals(target.owner())
+                && ("out".equals(target.name()) || "err".equals(target.name()))
+                && "Ljava/io/PrintStream;".equals(target.descriptor());
+        }
         if (opcode == 186) {
             final Optional<DynamicRef> dynamic = instruction.dynamicRef();
             return dynamic.isPresent()
                 && (supportedStringConcat(dynamic.orElseThrow())
                     || supportedLambdaMetafactory(classes, method, instruction, dynamic.orElseThrow()));
+        }
+        if (opcode == 192
+            && "java/lang/Number".equals(instruction.className().orElse(""))) {
+            return true;
         }
         if (opcode == 187 || opcode == 192 || opcode == 193) {
             final Optional<String> className = instruction.className();
@@ -2164,7 +2189,8 @@ public final class StaticVerifier {
             if (instruction.offset() < handler.startPc() || instruction.offset() >= handler.endPc()) {
                 continue;
             }
-            if (boundedCallTransportsTo(classes, instruction, catchType)
+            if (supportedCheckcastThrowable(instruction, catchType)
+                || boundedCallTransportsTo(classes, instruction, catchType)
                 || boundedDynamicTransportsTo(classes, method, instruction, catchType)) {
                 return true;
             }
@@ -2692,7 +2718,7 @@ public final class StaticVerifier {
     ) {
         if (instruction.opcode() == 192) {
             return instruction.className().isPresent()
-                && supportedRuntimeCheckcastTarget(instruction.className().orElseThrow());
+                && JdkCallSupport.isRuntimeCheckcastTarget(instruction.className().orElseThrow());
         }
         if (instruction.methodRef().isEmpty()) {
             return false;
@@ -2852,11 +2878,6 @@ public final class StaticVerifier {
             targets++;
         }
         return targets > 0;
-    }
-
-    private static boolean supportedRuntimeCheckcastTarget(final String target) {
-        return "java/lang/String".equals(target)
-            || "java/lang/Object".equals(target);
     }
 
     private static boolean entryAnchoredNormalExit(
@@ -3360,7 +3381,7 @@ public final class StaticVerifier {
     ) {
         return instruction.opcode() == 192
             && instruction.className().isPresent()
-            && supportedRuntimeCheckcastTarget(instruction.className().orElseThrow())
+            && JdkCallSupport.isRuntimeCheckcastTarget(instruction.className().orElseThrow())
             && JdkCallSupport.isPlatformThrowableAssignable(
                 "java/lang/ClassCastException",
                 catchType

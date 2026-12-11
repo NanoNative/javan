@@ -1075,6 +1075,12 @@ public final class BytecodeToIR {
                 && !caughtBy(classes, method, instruction.offset(), "java/lang/NegativeArraySizeException")) {
                 result.add("java/lang/NegativeArraySizeException");
             }
+            if (instruction.opcode() == 192
+                && instruction.className().isPresent()
+                && "java/lang/Number".equals(instruction.className().orElseThrow())
+                && !caughtBy(classes, method, instruction.offset(), "java/lang/ClassCastException")) {
+                result.add("java/lang/ClassCastException");
+            }
             if (instruction.methodRef().isPresent()) {
                 for (final String throwableType : JdkCallSupport.transportedPlatformThrowableTypes(
                     instruction.methodRef().orElseThrow()

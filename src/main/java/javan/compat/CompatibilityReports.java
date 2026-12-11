@@ -455,6 +455,7 @@ public final class CompatibilityReports {
             pass("boxed-primitive-null-unboxing"),
             pass("boxed-number-instanceof"),
             pass("atomic-number-type-identity"),
+            pass("number-checkcast"),
             pass("boolean-basic"),
             pass("static-fields"),
             pass("static-long-constant-fields"),

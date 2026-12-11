@@ -21,6 +21,120 @@ import static org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD;
 @NativeTest
 final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegrationSupport {
     @Test
+    void numberCheckcastPreservesIdentityAndTransportsFailures() throws Exception {
+        final Path project = project("number-checkcast");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            import java.util.concurrent.atomic.AtomicInteger;
+            import java.util.concurrent.atomic.AtomicLong;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static Number cast(final Object value) {
+                    return (Number) value;
+                }
+
+                private static Number caller(final Object value) {
+                    return cast(value);
+                }
+
+                private static void printDirectIdentity(final Object value) {
+                    final Object candidate = value;
+                    try {
+                        final Number cast = (Number) candidate;
+                        System.out.println(cast == candidate);
+                    } catch (final ClassCastException expected) {
+                        System.out.println("boolean");
+                    }
+                }
+
+                private static boolean rejectCaller(final Object value) {
+                    try {
+                        caller(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final Object byteValue = Byte.valueOf((byte) 1);
+                    final Object shortValue = Short.valueOf((short) 2);
+                    final Object intValue = Integer.valueOf(3);
+                    final Object longValue = Long.valueOf(4L);
+                    final Object floatValue = Float.valueOf(5.0f);
+                    final Object doubleValue = Double.valueOf(6.0d);
+                    final AtomicInteger atomicInteger = new AtomicInteger(7);
+                    final AtomicLong atomicLong = new AtomicLong(9L);
+                    int identities = 0;
+                    if (cast(byteValue) == byteValue) identities++;
+                    if (cast(shortValue) == shortValue) identities++;
+                    if (cast(intValue) == intValue) identities++;
+                    if (cast(longValue) == longValue) identities++;
+                    if (cast(floatValue) == floatValue) identities++;
+                    if (cast(doubleValue) == doubleValue) identities++;
+                    if (cast(atomicInteger) == atomicInteger) identities++;
+                    if (cast(atomicLong) == atomicLong) identities++;
+                    System.out.println(identities);
+                    System.out.println(cast(null) == null);
+                    printDirectIdentity(intValue);
+                    printDirectIdentity(Boolean.TRUE);
+                    if (!rejectCaller(Character.valueOf('7'))) throw new AssertionError();
+                    System.out.println("character");
+                    if (!rejectCaller(new Object())) throw new AssertionError();
+                    System.out.println("object");
+                    System.out.println(caller(intValue) == intValue);
+                    System.out.println(atomicInteger.incrementAndGet() + ":" + atomicLong.incrementAndGet());
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+
+        assertThat(nativeOutput(project)).isEqualTo(jvmOutput).isEqualTo("""
+            8
+            true
+            true
+            boolean
+            character
+            object
+            true
+            8:10
+            """);
+    }
+
+    @Test
+    void uncaughtNumberCheckcastFailsAtNativeBoundary() throws Exception {
+        final Path project = project("number-checkcast-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static Number cast(final Object value) {
+                    return (Number) value;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(cast(Boolean.TRUE));
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEmpty();
+        assertThat(result.stderr()).contains("java/lang/ClassCastException");
+    }
+
+    @Test
     void checkcastFailureIsCaughtOutsideEntryAnchoredRange() throws Exception {
         final Path project = project("platform-catch-checkcast");
         writeJava(project, "com.acme.Main", """

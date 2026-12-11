@@ -62,8 +62,10 @@ Closed-world support includes:
   same relation, preserves successful object identity and null, and transports `NullPointerException`
   for a null receiver or `ClassCastException` for a non-assignable non-null value. Ordinary
   `instanceof Number` shares that relation for the six modeled numeric wrappers and directly
-  constructed `AtomicInteger` and `AtomicLong` values. Raw `checkcast`, `Number[]` opcodes and
-  application `Number` or atomic subclasses remain outside this slice.
+  constructed `AtomicInteger` and `AtomicLong` values. An exact `checkcast Number` preserves
+  accepted identity and null and transports `ClassCastException` for rejected values. Other raw
+  `checkcast` targets, `Number[]` opcodes and application `Number` or atomic subclasses remain
+  outside this slice.
 - Declared/public method lookup, supported metadata and access checks, and generated
   application `Method.invoke` with dispatch, supported boxing/widening and wrapped causes.
   Metadata-only platform methods are not automatically invocable.
