@@ -3333,18 +3333,17 @@ final class RuntimeSourceMemorySections {
             javan_runtime_lock_leave();
         }
 
-        static int javan_registered_type_id(void* value) {
-            javan_runtime_lock_enter();
-            if (value == NULL) {
-                javan_runtime_lock_leave();
-                return 0;
-            }
-            if (javan_objects.capacity <= 0) {
-                javan_runtime_lock_leave();
+        static int javan_registered_type_id_locked(void* value) {
+            if (value == NULL || javan_objects.capacity <= 0) {
                 return 0;
             }
             int index = javan_registry_slot(javan_objects.values, javan_objects.capacity, value);
-            int result = javan_objects.values[index] == value ? javan_objects.type_ids[index] : 0;
+            return javan_objects.values[index] == value ? javan_objects.type_ids[index] : 0;
+        }
+
+        static int javan_registered_type_id(void* value) {
+            javan_runtime_lock_enter();
+            int result = javan_registered_type_id_locked(value);
             javan_runtime_lock_leave();
             return result;
         }
@@ -10174,24 +10173,6 @@ final class RuntimeSourceMemorySections {
             return ((char*) array) + sizeof(javan_array_header);
         }
 
-        void javan_system_arraycopy(void* source, int source_position, void* target, int target_position, int length) {
-            javan_array_header* source_array = javan_array_checked(source);
-            javan_array_header* target_array = javan_array_checked(target);
-            if (source_array->kind != target_array->kind || source_array->element_size != target_array->element_size) {
-                javan_panic("array copy type mismatch");
-            }
-            javan_array_range_checked(source_array, source_position, length);
-            javan_array_range_checked(target_array, target_position, length);
-            if (length == 0) {
-                return;
-            }
-            memmove(
-                ((char*) javan_array_values(target_array)) + ((unsigned long) target_position * (unsigned long) target_array->element_size),
-                ((char*) javan_array_values(source_array)) + ((unsigned long) source_position * (unsigned long) source_array->element_size),
-                (unsigned long) length * (unsigned long) source_array->element_size
-            );
-        }
-
         void javan_system_exit(int status) {
             exit(status);
         }
@@ -10263,11 +10244,10 @@ final class RuntimeSourceMemorySections {
             if (enum_type != NULL) {
                 return enum_type;
             }
-            int type_id = javan_registered_type_id(value);
-            javan_allocation_metadata snapshot;
-            int found = javan_find_allocation(value, &snapshot);
-            if (type_id == 0 && found != 0) {
-                type_id = javan_runtime_class_type_id_for_runtime_kind(snapshot.runtime_kind);
+            int type_id = javan_registered_type_id_locked(value);
+            javan_allocation_node* node = javan_find_allocation_locked(value, NULL);
+            if (type_id == 0 && node != NULL) {
+                type_id = javan_runtime_class_type_id_for_runtime_kind(node->runtime_kind);
             }
             if (type_id > 0) {
                 JavanTypeDescriptor* descriptor = javan_type_descriptor_for(type_id);
@@ -10282,10 +10262,10 @@ final class RuntimeSourceMemorySections {
                     return javan_platform_class_entries[index].binary_name;
                 }
             }
-            if (found != 0 && snapshot.runtime_kind == JAVAN_RUNTIME_KIND_STRING) {
+            if (node != NULL && node->runtime_kind == JAVAN_RUNTIME_KIND_STRING) {
                 return "java.lang.String";
             }
-            if (found == 0 && type_id == 0 && javan_probably_string_key(value) != 0) {
+            if (node == NULL && type_id == 0 && javan_probably_string_key(value) != 0) {
                 return "java.lang.String";
             }
             return NULL;
@@ -10303,6 +10283,143 @@ final class RuntimeSourceMemorySections {
             unsigned long array_length = (unsigned long) strlen(array_type);
             return array_length == value_length + 3UL
                 && memcmp(array_type + 2, value_type, value_length) == 0;
+        }
+
+        static int javan_array_store_fast_compatible(const char* array_type, void* value) {
+            return value == NULL || array_type == NULL
+                || strcmp(array_type, "[Ljava.lang.Object;") == 0
+                || javan_array_descriptor_valid(array_type) == 0
+                || (array_type[1] != 'L' && array_type[1] != '[')
+                || javan_array_store_exact_type_match(array_type, value) != 0;
+        }
+
+        static int javan_array_store_component_accepts(
+            void* component_class,
+            int* target_modeled,
+            void* value
+        ) {
+            if (component_class == NULL || javan_class_is_instance(component_class, value) != 0) {
+                return 1;
+            }
+            if (*target_modeled < 0) {
+                *target_modeled = javan_array_store_target_modeled(component_class);
+            }
+            return *target_modeled == 0 || javan_array_store_value_modeled(value) == 0;
+        }
+
+        static void javan_array_move(
+            javan_array_header* source,
+            int source_position,
+            javan_array_header* target,
+            int target_position,
+            int length
+        ) {
+            memmove(
+                ((char*) javan_array_values(target))
+                    + ((unsigned long) target_position * (unsigned long) target->element_size),
+                ((char*) javan_array_values(source))
+                    + ((unsigned long) source_position * (unsigned long) source->element_size),
+                (unsigned long) length * (unsigned long) source->element_size
+            );
+        }
+
+        void javan_system_arraycopy(void* source, int source_position, void* target, int target_position, int length) {
+            void* source_root = source;
+            void* target_root = target;
+            void* component_root = NULL;
+            void** roots[] = {
+                (void**) &source_root,
+                (void**) &target_root,
+                (void**) &component_root
+            };
+            javan_runtime_lock_enter();
+            if (target_root == NULL || source_root == NULL) {
+                javan_pending_throw("java/lang/NullPointerException", NULL, NULL, NULL, NULL, -1, -1, NULL);
+                javan_runtime_lock_leave();
+                return;
+            }
+            javan_allocation_node* target_node = javan_find_allocation_locked(target_root, NULL);
+            javan_allocation_node* source_node = javan_find_allocation_locked(source_root, NULL);
+            if (target_node == NULL || target_node->kind != JAVAN_HEAP_KIND_ARRAY
+                || source_node == NULL || source_node->kind != JAVAN_HEAP_KIND_ARRAY) {
+                javan_pending_throw("java/lang/ArrayStoreException", NULL, NULL, NULL, NULL, -1, -1, NULL);
+                javan_runtime_lock_leave();
+                return;
+            }
+            javan_array_header* source_array = (javan_array_header*) source_root;
+            javan_array_header* target_array = (javan_array_header*) target_root;
+            if (source_array->kind != target_array->kind
+                || source_array->element_size != target_array->element_size) {
+                javan_pending_throw("java/lang/ArrayStoreException", NULL, NULL, NULL, NULL, -1, -1, NULL);
+                javan_runtime_lock_leave();
+                return;
+            }
+            if (source_position < 0 || target_position < 0 || length < 0
+                || source_position > source_array->length || length > source_array->length - source_position
+                || target_position > target_array->length || length > target_array->length - target_position) {
+                javan_pending_throw("java/lang/ArrayIndexOutOfBoundsException", NULL, NULL, NULL, NULL, -1, -1, NULL);
+                javan_runtime_lock_leave();
+                return;
+            }
+            if (length == 0) {
+                javan_runtime_lock_leave();
+                return;
+            }
+            const char* source_class_name = source_array->class_name;
+            const char* target_class_name = target_array->class_name;
+            if (source_array->kind != JAVAN_ARRAY_KIND_OBJECT
+                || source_class_name == NULL || target_class_name == NULL
+                || strcmp(target_class_name, "[Ljava.lang.Object;") == 0
+                || strcmp(source_class_name, target_class_name) == 0
+                || javan_array_descriptor_valid(target_class_name) == 0
+                || (target_class_name[1] != 'L' && target_class_name[1] != '[')) {
+                javan_array_move(source_array, source_position, target_array, target_position, length);
+                javan_runtime_lock_leave();
+                return;
+            }
+            int target_modeled = -1;
+            int roots_pushed = 0;
+            javan_object_array* source_values = (javan_object_array*) source_root;
+            javan_object_array* target_values = (javan_object_array*) target_root;
+            for (int index = 0; index < length; index++) {
+                void* value = source_values->values[source_position + index];
+                if (value == NULL || javan_array_store_exact_type_match(target_class_name, value) != 0) {
+                    target_values->values[target_position + index] = value;
+                    continue;
+                }
+                if (roots_pushed == 0) {
+                    javan_root_frame_push(roots, 3);
+                    roots_pushed = 1;
+                    component_root = javan_runtime_class_component_type_from_binary_name(target_class_name);
+                }
+                if (javan_array_store_component_accepts(
+                        component_root,
+                        &target_modeled,
+                        value
+                    ) == 0) {
+                    javan_pending_throw("java/lang/ArrayStoreException", NULL, NULL, NULL, NULL, -1, -1, NULL);
+                    javan_root_frame_pop(roots);
+                    javan_runtime_lock_leave();
+                    return;
+                }
+                if (target_modeled == 0) {
+                    javan_array_move(
+                        source_array,
+                        source_position + index,
+                        target_array,
+                        target_position + index,
+                        length - index
+                    );
+                    javan_root_frame_pop(roots);
+                    javan_runtime_lock_leave();
+                    return;
+                }
+                target_values->values[target_position + index] = value;
+            }
+            if (roots_pushed != 0) {
+                javan_root_frame_pop(roots);
+            }
+            javan_runtime_lock_leave();
         }
 
         void javan_object_array_set(void* array, int index, void* value) {
@@ -10327,17 +10444,15 @@ final class RuntimeSourceMemorySections {
                 return;
             }
             const char* class_name = values->class_name;
-            if (value_root != NULL && class_name != NULL
-                && strcmp(class_name, "[Ljava.lang.Object;") != 0
-                && javan_array_descriptor_valid(class_name) != 0
-                && (class_name[1] == 'L' || class_name[1] == '[')
-                && javan_array_store_exact_type_match(class_name, value_root) == 0) {
+            if (javan_array_store_fast_compatible(class_name, value_root) == 0) {
                 javan_root_frame_push(roots, 3);
                 component_root = javan_runtime_class_component_type_from_binary_name(class_name);
-                if (component_root != NULL
-                    && javan_class_is_instance(component_root, value_root) == 0
-                    && javan_array_store_target_modeled(component_root) != 0
-                    && javan_array_store_value_modeled(value_root) != 0) {
+                int target_modeled = -1;
+                if (javan_array_store_component_accepts(
+                    component_root,
+                    &target_modeled,
+                    value_root
+                ) == 0) {
                     javan_pending_throw("java/lang/ArrayStoreException", NULL, NULL, NULL, NULL, -1, -1, NULL);
                     javan_root_frame_pop(roots);
                     javan_runtime_lock_leave();

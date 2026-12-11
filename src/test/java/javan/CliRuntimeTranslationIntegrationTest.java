@@ -902,6 +902,155 @@ final class CliRuntimeTranslationIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void systemArraycopyPreservesJavaFailureOrderAndPartialReferenceCopy() throws Exception {
+        final Path project = project("system-arraycopy-semantics");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static void copy(
+                    final Object source,
+                    final int sourcePosition,
+                    final Object target,
+                    final int targetPosition,
+                    final int length
+                ) {
+                    System.arraycopy(source, sourcePosition, target, targetPosition, length);
+                }
+
+                private static void partialReferenceCopy() {
+                    final Object[] source = {"skip", Integer.valueOf(25), "wrong", Integer.valueOf(26)};
+                    final Integer[] target = {-9, -1, -2, -3, -8};
+                    try {
+                        copy(source, 1, target, 1, 3);
+                    } catch (final ArrayStoreException expected) {
+                        System.out.println("partial");
+                    }
+                    System.out.println(target[0]);
+                    System.out.println(target[1]);
+                    System.out.println(target[2]);
+                    System.out.println(target[3]);
+                    System.out.println(target[4]);
+                }
+
+                private static void primitiveMismatchBeforeBounds() {
+                    try {
+                        copy(new byte[0], -1, new boolean[0], -1, -1);
+                    } catch (final ArrayStoreException expected) {
+                        System.out.println("primitive-type");
+                    }
+                }
+
+                private static void referenceZeroLength() {
+                    copy(new String[0], 0, new Integer[0], 0, 0);
+                    System.out.println("reference-zero");
+                }
+
+                private static void nullBeforeTypeAndBounds() {
+                    try {
+                        copy("not-array", -1, null, -1, -1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("null");
+                    }
+                }
+
+                private static void nonArrayBeforeBounds() {
+                    try {
+                        copy("not-array", -1, new Object[0], -1, -1);
+                    } catch (final ArrayStoreException expected) {
+                        System.out.println("not-array");
+                    }
+                }
+
+                private static void boundsAfterCompatibleTypes() {
+                    try {
+                        copy(new int[1], 0, new int[1], 1, 1);
+                    } catch (final IndexOutOfBoundsException expected) {
+                        System.out.println("bounds");
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    partialReferenceCopy();
+                    primitiveMismatchBeforeBounds();
+                    referenceZeroLength();
+                    nullBeforeTypeAndBounds();
+                    nonArrayBeforeBounds();
+                    boundsAfterCompatibleTypes();
+
+                    final int[] right = {0, 1, 2, 3};
+                    copy(right, 0, right, 1, 3);
+                    System.out.println(right[0]);
+                    System.out.println(right[1]);
+                    System.out.println(right[2]);
+                    System.out.println(right[3]);
+
+                    final int[] left = {0, 1, 2, 3};
+                    copy(left, 1, left, 0, 3);
+                    System.out.println(left[0]);
+                    System.out.println(left[1]);
+                    System.out.println(left[2]);
+                    System.out.println(left[3]);
+
+                    final String[] names = {"left", "right"};
+                    final Object[] widened = new Object[2];
+                    copy(names, 0, widened, 0, 2);
+                    System.out.println(widened[0]);
+                    System.out.println(widened[1]);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult nativeRun = process(
+            project,
+            List.of(project.resolve(".javan/bin/system-arraycopy-semantics").toString())
+        );
+        assertThat(nativeRun.exitCode()).as(nativeRun.stderr()).isZero();
+        assertThat(nativeRun.stderr()).isEmpty();
+        assertThat(nativeRun.stdout())
+            .isEqualTo(jvmOutput)
+            .isEqualTo("""
+                partial
+                -9
+                25
+                -2
+                -3
+                -8
+                primitive-type
+                reference-zero
+                null
+                not-array
+                bounds
+                0
+                0
+                1
+                2
+                1
+                2
+                3
+                3
+                left
+                right
+                """);
+        final ProcessResult stressRun = process(
+            project,
+            List.of(project.resolve(".javan/bin/system-arraycopy-semantics").toString()),
+            Duration.ofSeconds(30),
+            Map.of("JAVAN_GC_STRESS", "1", "JAVAN_GC_SAFEPOINT_INTERVAL", "1")
+        );
+        assertThat(stressRun.exitCode()).as(stressRun.stderr()).isZero();
+        assertThat(stressRun.stderr()).isEmpty();
+        assertThat(stressRun.stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
     void objectArrayStoresEnforceRuntimeComponentTypeAndMatchJvmOutput() throws Exception {
         final Path project = project("object-array-store-checks");
         writeJava(project, "com.acme.Main", """

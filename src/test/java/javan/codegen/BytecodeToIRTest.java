@@ -23029,6 +23029,16 @@ final class BytecodeToIRTest {
                     IrExpression.intLocal("arg4")
                 )
             ),
+            IrInstruction.branchIf(
+                "label_pending_continue_5",
+                IrExpression.intComparison(
+                    "==",
+                    IrExpression.intCall("javan_pending_has", List.of()),
+                    IrExpression.intLiteral(0)
+                )
+            ),
+            IrInstruction.propagatePending(),
+            IrInstruction.label("label_pending_continue_5"),
             IrInstruction.returnVoid()
         );
     }

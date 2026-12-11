@@ -1758,6 +1758,9 @@ public final class BytecodeToIR {
         }
         if (bytecodeInstruction.methodRef().isPresent()) {
             final MethodRef reference = bytecodeInstruction.methodRef().orElseThrow();
+            if (JdkCallSupport.isSystemArraycopy(reference)) {
+                possibleTypes.addAll(JdkCallSupport.transportedPlatformThrowableTypes(reference));
+            }
             if (JdkCallSupport.isCollectionObjectAddition(reference) || JdkCallSupport.isCollectionClear(reference)
                 || JdkCallSupport.isMapClear(reference) || JdkCallSupport.isMapObjectGetOrPut(reference)
                 || JdkCallSupport.isMapMembershipOrDefaultQuery(reference) || JdkCallSupport.isMapPutIfAbsent(reference)

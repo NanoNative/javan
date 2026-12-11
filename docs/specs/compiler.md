@@ -532,8 +532,14 @@ components and values represented by the canonical runtime class metadata, incom
 transport `ArrayStoreException` through supported handler shapes. Null values, exact component
 types, retained application subtypes and interfaces, compatible nested arrays, and `Object[]`
 stores remain accepted. Opaque platform or legacy component and value types without canonical
-metadata retain the previous unchecked boundary to avoid rejecting valid stores. This does not
-extend the separate `System.arraycopy` scope.
+metadata retain the previous unchecked boundary to avoid rejecting valid stores.
+`System.arraycopy` checks null operands, tracked array operands, primitive/reference compatibility
+and primitive component identity before checking ranges. Reference copies use the same modeled
+component compatibility as array stores, stop at the first incompatible value, preserve the valid
+copied prefix and transport `ArrayStoreException`. Zero-length reference copies still validate
+array categories but do not require compatible reference component classes. Exact array types,
+`Object[]` destinations, primitive arrays and same-array overlap keep the native bulk-copy path.
+Opaque reference component or value metadata retains the same unchecked compatibility boundary.
 Array values converted to strings use their runtime array class name and identity hash, including
 cloned and copied arrays.
 Generated record `toString` supports primitive, boxed primitive, `String` and array components, plus

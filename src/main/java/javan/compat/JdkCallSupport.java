@@ -2749,6 +2749,9 @@ public final class JdkCallSupport {
      * @return deterministic throwable types, or an empty list for non-transporting calls
      */
     public static List<String> transportedPlatformThrowableTypes(final MethodRef methodRef) {
+        if (isSystemArraycopy(methodRef)) {
+            return BytecodeSupport.objectArrayStoreThrowableTypes();
+        }
         if (isMapExpectedSizeFactory(methodRef)) {
             return List.of("java/lang/IllegalArgumentException");
         }
@@ -3262,6 +3265,18 @@ public final class JdkCallSupport {
                 "java/util/ConcurrentModificationException");
         }
         return List.of();
+    }
+
+    /**
+     * Returns whether a method reference is the supported {@code System.arraycopy} overload.
+     *
+     * @param methodRef method reference
+     * @return whether the reference is the object-typed array copy entry point
+     */
+    public static boolean isSystemArraycopy(final MethodRef methodRef) {
+        return "java/lang/System".equals(methodRef.owner())
+            && "arraycopy".equals(methodRef.name())
+            && "(Ljava/lang/Object;ILjava/lang/Object;II)V".equals(methodRef.descriptor());
     }
 
     private static boolean filesIoCall(final MethodRef methodRef) {

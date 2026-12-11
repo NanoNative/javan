@@ -6780,7 +6780,7 @@ final class CliThreadRuntimeIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
-    void systemArraycopyPrimitiveTypeMismatchFailsAtRuntime() throws Exception {
+    void systemArraycopyPrimitiveTypeMismatchTransportsArrayStoreException() throws Exception {
         final Path project = project("system-arraycopy-type-mismatch");
         writeJava(project, "com.acme.Main", """
             package com.acme;
@@ -6804,7 +6804,7 @@ final class CliThreadRuntimeIntegrationTest extends CliIntegrationSupport {
         final ProcessResult nativeRun = process(project, List.of(project.resolve(".javan/bin/system-arraycopy-type-mismatch").toString()));
         assertThat(nativeRun.exitCode()).isEqualTo(1);
         assertThat(nativeRun.stdout()).isEmpty();
-        assertThat(nativeRun.stderr()).contains("array copy type mismatch");
+        assertThat(nativeRun.stderr()).contains("java/lang/ArrayStoreException");
     }
 
     @Test
