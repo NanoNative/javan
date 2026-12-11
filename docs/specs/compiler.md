@@ -63,10 +63,11 @@ Closed-world support includes:
   for a null receiver or `ClassCastException` for a non-assignable non-null value. Ordinary
   `instanceof Number` shares that relation for the six modeled numeric wrappers and directly
   constructed `AtomicInteger` and `AtomicLong` values. One-dimensional `instanceof Number[]`
-  applies the same component relation to reference arrays. Exact `checkcast Number` and
-  `checkcast Number[]` preserve accepted identity and null and transport `ClassCastException`
-  for rejected values. Other raw `checkcast` targets, multidimensional `Number[]` opcode targets
-  and application `Number` or atomic subclasses remain outside this slice.
+  applies the same component relation to reference arrays. Exact `checkcast String`,
+  `checkcast Number` and `checkcast Number[]` preserve accepted identity and null and transport
+  `ClassCastException` for rejected values, including through generated application callers.
+  Exact `checkcast Object` remains nonthrowing. Other raw `checkcast` targets, multidimensional
+  `Number[]` opcode targets and application `Number` or atomic subclasses remain outside this slice.
   `Number.byteValue()`, `Number.shortValue()`, `Number.intValue()`,
   `Number.longValue()`, `Number.floatValue()` and `Number.doubleValue()`
   support those six wrappers and direct atomic values, including Java narrowing,

@@ -3898,6 +3898,17 @@ public final class StaticVerifier {
                 )) {
                 result.add("java/lang/NegativeArraySizeException");
             }
+            if (instruction.opcode() == 192
+                && instruction.className().isPresent()
+                && JdkCallSupport.isThrowingRuntimeCheckcastTarget(instruction.className().orElseThrow())
+                && !caughtByThrowableHandler(
+                    classes,
+                    code,
+                    instruction.offset(),
+                    "java/lang/ClassCastException"
+                )) {
+                result.add("java/lang/ClassCastException");
+            }
             if (instruction.opcode() == 83) {
                 for (final String type : BytecodeSupport.objectArrayStoreThrowableTypes()) {
                     if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {

@@ -1924,12 +1924,20 @@ public final class JdkCallSupport {
      * Returns whether the runtime can enforce an ordinary checkcast to the exact target.
      *
      * @param target JVM internal target name
-     * @return true when the target has runtime type enforcement and exception transport
+     * @return true when the target uses the modeled runtime checkcast path
      */
     public static boolean isRuntimeCheckcastTarget(final String target) {
-        return "java/lang/String".equals(target)
-            || "java/lang/Object".equals(target)
-            || isNumberRuntimeTypeTarget(target);
+        return "java/lang/Object".equals(target) || isThrowingRuntimeCheckcastTarget(target);
+    }
+
+    /**
+     * Returns whether an enforced runtime checkcast can reject a non-null value.
+     *
+     * @param target JVM internal target name
+     * @return true when the modeled target can transport {@code ClassCastException}
+     */
+    public static boolean isThrowingRuntimeCheckcastTarget(final String target) {
+        return "java/lang/String".equals(target) || isNumberRuntimeTypeTarget(target);
     }
 
     /**

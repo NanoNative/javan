@@ -358,6 +358,102 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void stringCheckcastPreservesIdentityAndTransportsFailuresAcrossCaller() throws Exception {
+        final Path project = project("string-checkcast-caller");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+
+                private Main() {
+                }
+
+                private static String cast(final Object value) {
+                    return (String) value;
+                }
+
+                private static String caller(final Object value) {
+                    final String result = cast(value);
+                    effects++;
+                    return result;
+                }
+
+                public static void main(final String[] args) {
+                    final String valid = "valid";
+                    System.out.println(caller(valid) == valid);
+                    System.out.println(caller(null) == null);
+                    System.out.println(effects);
+                    final Object invalid = Integer.valueOf(25);
+                    try {
+                        caller(invalid);
+                    } catch (final ClassCastException expected) {
+                        System.out.println("cast");
+                    }
+                    System.out.println(effects);
+                    System.out.println("after");
+                    System.out.println(caller("reuse"));
+                    System.out.println(effects);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            2
+            cast
+            2
+            after
+            reuse
+            3
+            """);
+    }
+
+    @Test
+    void uncaughtStringCheckcastStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("string-checkcast-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+
+                private Main() {
+                }
+
+                private static String cast(final Object value) {
+                    return (String) value;
+                }
+
+                private static String caller(final Object value) {
+                    final String result = cast(value);
+                    effects++;
+                    System.out.println("effect");
+                    return result;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    caller(Integer.valueOf(25));
+                    System.out.println("after:" + effects);
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains("java/lang/ClassCastException");
+    }
+
+    @Test
     void uncaughtNumberArrayCheckcastFailsAtNativeBoundary() throws Exception {
         final Path project = project("number-array-checkcast-uncaught");
         writeJava(project, "com.acme.Main", """
