@@ -350,6 +350,7 @@ final class RuntimeHeaderFile {
         void javan_object_array_set(void* array, int index, void* value);
         void* javan_int_array_new(int length);
         int javan_int_array_get(void* array, int index);
+        int javan_int_array_get_pending(void* array, int index);
         void javan_int_array_set(void* array, int index, int value);
         void* javan_long_array_new(int length);
         long long javan_long_array_get(void* array, int index);

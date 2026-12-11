@@ -121,6 +121,15 @@ public final class BytecodeSupport {
     }
 
     /**
+     * Returns the platform exceptions that an int array load can transport.
+     *
+     * @return ordered throwable internal names for {@code iaload}
+     */
+    public static List<String> intArrayLoadThrowableTypes() {
+        return objectArrayLoadThrowableTypes();
+    }
+
+    /**
      * Returns the platform exceptions that an array length read can transport.
      *
      * @return ordered throwable internal names for {@code arraylength}

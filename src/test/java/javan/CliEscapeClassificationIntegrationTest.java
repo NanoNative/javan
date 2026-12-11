@@ -148,7 +148,7 @@ final class CliEscapeClassificationIntegrationTest extends CliIntegrationSupport
     }
 
     @Test
-    void releaseStackArrayPreservesBoundsFailure() throws Exception {
+    void releaseStackIntArrayTransportsBoundsFailure() throws Exception {
         final Path project = project("stack-array-bounds");
         writeJava(project, "com.acme.Main", """
             package com.acme;
@@ -172,10 +172,16 @@ final class CliEscapeClassificationIntegrationTest extends CliIntegrationSupport
 
         assertThat(build.exitCode()).as(build.stderr()).isZero();
         final ProcessResult result = process(
-            project, List.of(project.resolve(".javan/bin/stack-array-bounds").toString())
+            project,
+            List.of(project.resolve(".javan/bin/stack-array-bounds").toString()),
+            defaultProcessTimeout(),
+            Map.of("JAVAN_GC_STRESS", "1", "JAVAN_GC_SAFEPOINT_INTERVAL", "1")
         );
         assertThat(result.exitCode()).isNotZero();
-        assertThat(result.stderr()).contains("[JAVAN-RUNTIME-PANIC]", "detail: array index out of bounds");
+        assertThat(result.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "System.out.println(values[index]);"
+        );
         assertThat(Files.readString(project.resolve(".javan/reports/optimizations.json")))
             .contains("\"stackAllocated\": 1");
     }

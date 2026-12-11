@@ -547,6 +547,9 @@ Reference array loads evaluate the array before the index, preserve successful o
 null elements, and transport `NullPointerException` or `ArrayIndexOutOfBoundsException` through
 supported handlers and generated callers. The index is evaluated even when the array is null, and
 null receiver failure takes precedence over an invalid index.
+Primitive `int[]` loads have the same evaluation, failure-order and exception-transport behavior.
+Successful values, including zero, are loaded eagerly before later local assignments. Other
+primitive array load widths retain their existing runtime-helper boundary.
 Reference array stores check a null receiver and bounds before component compatibility. For array
 components and values represented by the canonical runtime class metadata, incompatible stores
 transport `ArrayStoreException` through supported handler shapes. Null values, exact component

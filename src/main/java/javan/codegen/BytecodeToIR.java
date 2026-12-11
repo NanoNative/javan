@@ -1088,6 +1088,13 @@ public final class BytecodeToIR {
                     }
                 }
             }
+            if (instruction.opcode() == 46) {
+                for (final String type : BytecodeSupport.intArrayLoadThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.opcode() == 190) {
                 for (final String type : BytecodeSupport.arrayLengthThrowableTypes()) {
                     if (!caughtBy(classes, method, instruction.offset(), type)) {
@@ -1770,6 +1777,9 @@ public final class BytecodeToIR {
         if (bytecodeInstruction.opcode() == 50) {
             possibleTypes.addAll(BytecodeSupport.objectArrayLoadThrowableTypes());
         }
+        if (bytecodeInstruction.opcode() == 46) {
+            possibleTypes.addAll(BytecodeSupport.intArrayLoadThrowableTypes());
+        }
         if (bytecodeInstruction.opcode() == 83) {
             possibleTypes.addAll(BytecodeSupport.objectArrayStoreThrowableTypes());
         }
@@ -2307,7 +2317,13 @@ public final class BytecodeToIR {
                 stack.add(localObjectValue(classFile, method, locals, objectLocalKinds, objectLocalThrowableTypes, objectLocalLambdas, instruction.opcode() - 42));
                 break;
             case 46:
-                loadIntArray(classFile, method, stack);
+                loadIntArray(
+                    classFile,
+                    method,
+                    instructions,
+                    stack,
+                    localDeclarations
+                );
                 break;
             case 47:
                 loadLongArray(classFile, method, stack);
@@ -3492,11 +3508,33 @@ public final class BytecodeToIR {
     static void loadIntArray(
         final ClassFile classFile,
         final MethodInfo method,
-        final List<StackValue> stack
+        final List<IrInstruction> instructions,
+        final List<StackValue> stack,
+        final Map<Integer, IrLocal> localDeclarations
     ) {
-        final IrExpression index = popInt(classFile, method, stack);
-        final IrExpression array = popObject(classFile, method, stack);
-        stack.add(StackValue.intExpression(IrExpression.intArrayLoad(array, index)));
+        IrExpression index = popInt(classFile, method, stack);
+        IrExpression array = popObject(classFile, method, stack);
+        if (!isRepeatableDuplicateExpression(array, Map.of())) {
+            final String arrayLocal = BytecodeToIRDynamicSupport.newObjectLocal(localDeclarations);
+            instructions.add(IrInstruction.assignObject(arrayLocal, array));
+            array = IrExpression.objectLocal(arrayLocal);
+        }
+        final boolean stableBinaryIndex = index.kind() == IrExpression.Kind.INT_BINARY
+            && switch (index.value()) {
+                case "+", "-", "*", "&", "|", "^" -> true;
+                default -> false;
+            }
+                && isRepeatableDuplicateExpression(index.arguments().get(0), Map.of())
+                && isRepeatableDuplicateExpression(index.arguments().get(1), Map.of());
+        final boolean stableIndex = isRepeatableDuplicateExpression(index, Map.of()) || stableBinaryIndex;
+        if (!stableIndex) {
+            final String indexLocal = BytecodeToIRDynamicSupport.newIntLocal(localDeclarations);
+            instructions.add(IrInstruction.assignInt(indexLocal, index));
+            index = IrExpression.intLocal(indexLocal);
+        }
+        final String resultLocal = BytecodeToIRDynamicSupport.newIntLocal(localDeclarations);
+        instructions.add(IrInstruction.assignInt(resultLocal, IrExpression.pendingIntArrayLoad(array, index)));
+        stack.add(StackValue.intExpression(IrExpression.intLocal(resultLocal)));
     }
 
     static void loadLongArray(

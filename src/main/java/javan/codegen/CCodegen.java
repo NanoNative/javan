@@ -4759,7 +4759,9 @@ public final class CCodegen {
                 case INT_ARRAY_ALLOCATION:
                     return "javan_int_array_new(" + expression(expression.arguments().get(0)) + ")";
                 case INT_ARRAY_LOAD:
-                    return "javan_int_array_get("
+                    return ("pending".equals(expression.value())
+                        ? "javan_int_array_get_pending("
+                        : "javan_int_array_get(")
                         + expression(expression.arguments().get(0))
                         + ", "
                         + expression(expression.arguments().get(1))

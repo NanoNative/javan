@@ -516,6 +516,233 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void intArrayLoadsPreserveEvaluationOrderAndTransportFailures() throws Exception {
+        final Path project = project("int-array-load-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int completed;
+                private static int laterEffects;
+                private static int sequence;
+
+                private Main() {
+                }
+
+                private static int load(final int[] values, final int index) {
+                    return values[index];
+                }
+
+                private static int caller(final int[] values, final int index) {
+                    final int value = load(values, index);
+                    completed++;
+                    return value;
+                }
+
+                private static int caughtNull(final int[] values, final int index) {
+                    try {
+                        return caller(values, index);
+                    } catch (final NullPointerException expected) {
+                        return -10;
+                    }
+                }
+
+                private static int caughtBounds(final int[] values, final int index) {
+                    try {
+                        return caller(values, index);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -20;
+                    }
+                }
+
+                private static int directCaughtNull(final int[] values, final int index) {
+                    try {
+                        return values[index];
+                    } catch (final NullPointerException expected) {
+                        return -30;
+                    }
+                }
+
+                private static int directCaughtBounds(final int[] values, final int index) {
+                    try {
+                        return values[index];
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -40;
+                    }
+                }
+
+                private static int[] orderedArray(final int[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static int orderedIndex(final int index) {
+                    sequence = sequence * 10 + 2;
+                    return index;
+                }
+
+                private static int orderedLoad(final int[] values, final int index) {
+                    return orderedArray(values)[orderedIndex(index)];
+                }
+
+                private static void discardedLoad(final int[] values, final int index) {
+                    final int ignored = values[index];
+                    completed++;
+                }
+
+                private static boolean laterEffect() {
+                    laterEffects++;
+                    return true;
+                }
+
+                private static boolean largerExpression(final int[] values, final int index) {
+                    return values[index] == 0 || laterEffect();
+                }
+
+                private static int loadThenReplace(int[] values) {
+                    return values[0] + (values = new int[] {99})[0];
+                }
+
+                public static void main(final String[] args) {
+                    final int[] values = new int[] {7, 0};
+                    System.out.println(load(values, 0));
+                    System.out.println(load(values, 1));
+                    System.out.println(caughtNull(null, -1));
+                    System.out.println(completed);
+                    System.out.println(caughtBounds(values, -1));
+                    System.out.println(caughtBounds(values, 2));
+                    System.out.println(completed);
+                    System.out.println(directCaughtNull(null, -1));
+                    System.out.println(directCaughtBounds(values, -1));
+                    System.out.println(directCaughtBounds(values, 2));
+
+                    sequence = 0;
+                    try {
+                        orderedLoad(null, 9);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("null:" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        orderedLoad(values, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("bounds:" + sequence);
+                    }
+
+                    try {
+                        discardedLoad(values, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("discarded");
+                    }
+                    System.out.println(completed);
+                    try {
+                        largerExpression(values, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("larger");
+                    }
+                    System.out.println(laterEffects);
+                    System.out.println(largerExpression(values, 0));
+                    System.out.println(laterEffects);
+                    System.out.println(largerExpression(values, 1));
+                    System.out.println(laterEffects);
+                    System.out.println(loadThenReplace(values));
+
+                    System.out.println(caughtBounds(values, 0));
+                    System.out.println(caughtBounds(values, 1));
+                    System.out.println(completed);
+                    System.out.println(caughtBounds(values, 0));
+                    System.out.println(completed);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            7
+            0
+            -10
+            0
+            -20
+            -20
+            0
+            -30
+            -40
+            -40
+            null:12
+            bounds:12
+            discarded
+            0
+            larger
+            0
+            true
+            1
+            true
+            1
+            106
+            7
+            0
+            2
+            7
+            3
+            """);
+    }
+
+    @Test
+    void uncaughtIntArrayLoadStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("int-array-load-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+
+                private Main() {
+                }
+
+                private static int load(final int[] values, final int index) {
+                    return values[index];
+                }
+
+                private static int caller(final int[] values, final int index) {
+                    final int value = load(values, index);
+                    effects++;
+                    System.out.println("effect");
+                    return value;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    caller(args.length == 0 ? new int[1] : null, 1);
+                    System.out.println("after:" + effects);
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "return values[index];"
+        );
+        final ProcessResult nullResult = process(
+            project,
+            List.of(project.resolve(".javan/bin/int-array-load-uncaught").toString(), "null")
+        );
+        assertThat(nullResult.exitCode()).isNotZero();
+        assertThat(nullResult.stdout()).isEqualTo("before\n");
+        assertThat(nullResult.stderr()).contains(
+            "java/lang/NullPointerException",
+            "return values[index];"
+        );
+    }
+
+    @Test
     void arrayLengthPreservesValuesAndTransportsNullFailures() throws Exception {
         final Path project = project("array-length-transport");
         writeJava(project, "com.acme.Main", """

@@ -10183,7 +10183,7 @@ final class RuntimeSourceMemorySections {
             return values->values[index];
         }
 
-        static void javan_object_array_load_throw(const char* throwable_type) {
+        static void javan_array_load_throw(const char* throwable_type) {
             JavanSourceContext* source = javan_source_context_top;
             javan_pending_throw(
                 throwable_type,
@@ -10199,12 +10199,12 @@ final class RuntimeSourceMemorySections {
 
         void* javan_object_array_get_pending(void* array, int index) {
             if (array == NULL) {
-                javan_object_array_load_throw("java/lang/NullPointerException");
+                javan_array_load_throw("java/lang/NullPointerException");
                 return NULL;
             }
             javan_object_array* values = (javan_object_array*) array;
             if (index < 0 || index >= values->length) {
-                javan_object_array_load_throw("java/lang/ArrayIndexOutOfBoundsException");
+                javan_array_load_throw("java/lang/ArrayIndexOutOfBoundsException");
                 return NULL;
             }
             return values->values[index];
@@ -10494,6 +10494,19 @@ final class RuntimeSourceMemorySections {
         int javan_int_array_get(void* array, int index) {
             javan_int_array* values = (javan_int_array*) javan_array_checked(array);
             javan_array_bounds_checked((javan_array_header*) values, index);
+            return values->values[index];
+        }
+
+        int javan_int_array_get_pending(void* array, int index) {
+            if (array == NULL) {
+                javan_array_load_throw("java/lang/NullPointerException");
+                return 0;
+            }
+            javan_int_array* values = (javan_int_array*) array;
+            if (index < 0 || index >= values->length) {
+                javan_array_load_throw("java/lang/ArrayIndexOutOfBoundsException");
+                return 0;
+            }
             return values->values[index];
         }
 

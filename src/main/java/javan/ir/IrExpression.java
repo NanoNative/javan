@@ -333,6 +333,17 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
     }
 
     /**
+     * Creates an int-array load that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @return pending-aware load expression
+     */
+    public static IrExpression pendingIntArrayLoad(final IrExpression array, final IrExpression index) {
+        return new IrExpression(Kind.INT_ARRAY_LOAD, IrType.INT, "pending", List.of(array, index));
+    }
+
+    /**
      * Creates a long-array allocation expression.
      *
      * @param length array length expression
