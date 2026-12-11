@@ -5085,8 +5085,12 @@ final class BytecodeToIRInvokeSupport {
                 pendingExceptionHandlerStacks, "label_field_set_boolean_pending_continue_" + instruction.offset());
             return true;
         }
-        if ("java/lang/reflect/Field".equals(methodRef.owner()) && "setByte".equals(methodRef.name())
-            && "(Ljava/lang/Object;B)V".equals(methodRef.descriptor())) {
+        final boolean byteFieldWrite = "java/lang/reflect/Field".equals(methodRef.owner())
+            && "setByte".equals(methodRef.name()) && "(Ljava/lang/Object;B)V".equals(methodRef.descriptor());
+        final boolean shortFieldWrite = "java/lang/reflect/Field".equals(methodRef.owner())
+            && "setShort".equals(methodRef.name()) && "(Ljava/lang/Object;S)V".equals(methodRef.descriptor());
+        if (byteFieldWrite || shortFieldWrite) {
+            final String fieldWriteKind = byteFieldWrite ? "byte" : "short";
             final IrExpression value = popInt(classFile, method, stack);
             final IrExpression target = popObject(classFile, method, stack);
             final IrExpression receiver = popObject(classFile, method, stack);
@@ -5098,21 +5102,21 @@ final class BytecodeToIRInvokeSupport {
             instructions.add(IrInstruction.assignObject(targetLocal, target));
             instructions.add(IrInstruction.assignInt(valueLocal, value));
             final List<StackValue> successStack = List.copyOf(stack);
-            final String receiverPresent = "label_field_set_byte_receiver_present_" + instruction.offset();
+            final String receiverPresent = "label_field_set_" + fieldWriteKind + "_receiver_present_" + instruction.offset();
             instructions.add(IrInstruction.branchIf(receiverPresent, IrExpression.objectComparison(
                 "!=", IrExpression.objectLocal(receiverLocal), IrExpression.objectNull())));
             routePendingPlatformException(classFile, method, instruction, instructions, stack,
                 pendingExceptionHandlerStacks, sourceLines, "java/lang/NullPointerException", IrExpression.stringLiteral("field"));
             instructions.add(IrInstruction.label(receiverPresent));
             stack.addAll(successStack);
-            instructions.add(IrInstruction.callStaticVoid("javan_generated_field_set_byte", List.of(
+            instructions.add(IrInstruction.callStaticVoid("javan_generated_field_set_" + fieldWriteKind, List.of(
                 IrExpression.objectLocal(receiverLocal), IrExpression.objectLocal(targetLocal),
                 IrExpression.stringLiteral(classFile.name().replace('/', '.')),
                 IrExpression.stringLiteral(classFile.nestHost().replace('/', '.')), IrExpression.intLocal(valueLocal))));
             BytecodeToIRControlFlowSupport.appendPendingExceptionDispatch(classes, method, instruction, instructions,
                 List.of("java/lang/NullPointerException", "java/lang/IllegalArgumentException",
                     "java/lang/IllegalAccessException", "java/lang/UnsupportedOperationException"),
-                pendingExceptionHandlerStacks, "label_field_set_byte_pending_continue_" + instruction.offset());
+                pendingExceptionHandlerStacks, "label_field_set_" + fieldWriteKind + "_pending_continue_" + instruction.offset());
             return true;
         }
         if ("java/lang/reflect/Field".equals(methodRef.owner()) && "setLong".equals(methodRef.name())

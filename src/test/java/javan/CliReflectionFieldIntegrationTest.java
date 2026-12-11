@@ -3484,31 +3484,35 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
-    void initializesIncompatibleStaticByteTargetsBeforeTypeFailure() throws Exception {
-        final Path project = project("reflection-static-set-byte-incompatible-initializer-failure");
-        writeJava(project, "com.acme.Main", """
-            package com.acme;
-            public final class Main {
-                public static final class Model {
-                    public static String value = fail();
-                    static String fail() { throw new IllegalStateException(); }
+    void initializesIncompatibleStaticSmallIntegralTargetsBeforeTypeFailure() throws Exception {
+        for (final String accessor : List.of("Byte", "Short")) {
+            final String primitive = accessor.equals("Byte") ? "byte" : "short";
+            final Path project = project("reflection-static-set-" + primitive + "-incompatible-initializer-failure");
+            writeJava(project, "com.acme.Main", """
+                package com.acme;
+                public final class Main {
+                    public static final class Model {
+                        public static String value = fail();
+                        static String fail() { throw new IllegalStateException(); }
+                    }
+                    public static void main(String[] args) throws Exception {
+                        var value = Model.class.getDeclaredField("value");
+                        try { value.set$ACCESSOR$(null, ($PRIMITIVE$) 1); }
+                        catch (ExceptionInInitializerError expected) { System.out.println("first"); }
+                        try { value.set$ACCESSOR$(null, ($PRIMITIVE$) 1); }
+                        catch (NoClassDefFoundError expected) { System.out.println("second"); }
+                    }
                 }
-                public static void main(String[] args) throws Exception {
-                    var value = Model.class.getDeclaredField("value");
-                    try { value.setByte(null, (byte) 1); }
-                    catch (ExceptionInInitializerError expected) { System.out.println("first"); }
-                    try { value.setByte(null, (byte) 1); }
-                    catch (NoClassDefFoundError expected) { System.out.println("second"); }
-                }
-            }
-            """);
-        final String expected = runJvm(project, "com.acme.Main");
-        final CliRun build = run(tempDir, "build", project.toString());
-        assertThat(build.exitCode()).as(build.stderr()).isZero();
-        final ProcessResult result = process(project,
-            List.of(project.resolve(".javan/bin/reflection-static-set-byte-incompatible-initializer-failure").toString()));
-        assertThat(result.exitCode()).as(result.stderr()).isZero();
-        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("first\nsecond\n");
+                """.replace("$ACCESSOR$", accessor).replace("$PRIMITIVE$", primitive));
+            final String expected = runJvm(project, "com.acme.Main");
+            final CliRun build = run(tempDir, "build", project.toString());
+            assertThat(build.exitCode()).as(build.stderr()).isZero();
+            final ProcessResult result = process(project,
+                List.of(project.resolve(".javan/bin/reflection-static-set-" + primitive
+                    + "-incompatible-initializer-failure").toString()));
+            assertThat(result.exitCode()).as(result.stderr()).isZero();
+            assertThat(result.stdout()).isEqualTo(expected).isEqualTo("first\nsecond\n");
+        }
     }
 
     @Test
@@ -3533,6 +3537,77 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
         final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-byte-unsupported").toString()));
         assertThat(result.exitCode()).as(result.stderr()).isZero();
         assertThat(result.stdout()).isEqualTo("volatile unsupported\nfinal unsupported\n");
+    }
+
+    @Test
+    void writesShortFieldsWithWideningAndRejectsNarrowingLikeJvm() throws Exception {
+        final Path project = project("reflection-field-set-short");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            public final class Main {
+                public static final class StaticModel {
+                    static { System.out.println("initialized"); }
+                    public static short value = 7;
+                }
+                public static final class Model {
+                    public short small; public int number; public long large;
+                    public float single; public double wide; public byte narrow; public char letter;
+                }
+                public static void main(String[] args) throws Exception {
+                    var shared = StaticModel.class.getDeclaredField("value");
+                    System.out.println("before"); shared.setShort(null, (short) -32768);
+                    System.out.println(StaticModel.value);
+                    Model model = new Model();
+                    Model.class.getDeclaredField("small").setShort(model, (short) -32768);
+                    Model.class.getDeclaredField("number").setShort(model, (short) -32768);
+                    Model.class.getDeclaredField("large").setShort(model, (short) -32768);
+                    Model.class.getDeclaredField("single").setShort(model, (short) -32768);
+                    Model.class.getDeclaredField("wide").setShort(model, (short) -32768);
+                    System.out.println(model.small); System.out.println(model.number);
+                    System.out.println(model.large); System.out.println(model.single); System.out.println(model.wide);
+                    try { Model.class.getDeclaredField("narrow").setShort(model, (short) 1); }
+                    catch (IllegalArgumentException expected) { System.out.println("byte rejected"); }
+                    try { Model.class.getDeclaredField("letter").setShort(model, (short) 1); }
+                    catch (IllegalArgumentException expected) { System.out.println("char rejected"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-short").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo(
+            "before\ninitialized\n-32768\n-32768\n-32768\n-32768\n-32768.0\n-32768.0\nbyte rejected\nchar rejected\n");
+    }
+
+    @Test
+    void checksShortFieldWriteReceiverAndAccess() throws Exception {
+        final Path project = project("reflection-field-set-short-access");
+        writeJava(project, "com.other.Model", """
+            package com.other;
+            public class Model { public short value; private short secret; }
+            """);
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import com.other.Model;
+            import java.lang.reflect.Field;
+            public final class Main {
+                public static void main(String[] args) throws Exception {
+                    Field value = Model.class.getDeclaredField("value"), secret = Model.class.getDeclaredField("secret");
+                    Object wrong = new Object(); Model model = new Model();
+                    try { value.setShort(null, (short) 1); } catch (NullPointerException e) { System.out.println("null"); }
+                    try { value.setShort(wrong, (short) 1); } catch (IllegalArgumentException e) { System.out.println("wrong"); }
+                    try { secret.setShort(model, (short) 1); } catch (IllegalAccessException e) { System.out.println("denied"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-short-access").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("null\nwrong\ndenied\n");
     }
 
 
