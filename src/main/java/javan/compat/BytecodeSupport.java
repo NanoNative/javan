@@ -109,6 +109,19 @@ public final class BytecodeSupport {
     }
 
     /**
+     * Returns the platform exceptions that an object array store can transport.
+     *
+     * @return ordered throwable internal names for {@code aastore}
+     */
+    public static List<String> objectArrayStoreThrowableTypes() {
+        return List.of(
+            "java/lang/NullPointerException",
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "java/lang/ArrayStoreException"
+        );
+    }
+
+    /**
      * Checks a multidimensional array operand against its JVM array descriptor.
      *
      * @param descriptor JVM array descriptor

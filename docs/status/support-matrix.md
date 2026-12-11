@@ -9,8 +9,8 @@ External project names do not belong in this matrix; this ledger stays compiler-
 
 | Measure | Count |
 | --- | ---: |
-| rows | 410 |
-| pass | 408 |
+| rows | 411 |
+| pass | 409 |
 | scoped | 2 |
 | target | 0 |
 | rejected | 0 |
@@ -133,6 +133,7 @@ Status mapping:
 | `records-basic` | pass |
 | `object-fields` | pass |
 | `object-array` | pass |
+| `object-array-store-covariance` | pass |
 | `multi-dimensional-array` | pass |
 | `int-array` | pass |
 | `long-array` | pass |

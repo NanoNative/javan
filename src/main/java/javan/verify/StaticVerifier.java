@@ -3365,6 +3365,7 @@ public final class StaticVerifier {
 
     private static boolean supportedProtectedOpcode(final Instruction instruction, final String catchType) {
         if (BytecodeSupport.isArrayAllocation(instruction.opcode())) return true;
+        if (instruction.opcode() == 83) return supportedArrayStoreThrowable(catchType);
         return supportedCheckcastThrowable(instruction, catchType);
     }
 
@@ -3372,7 +3373,17 @@ public final class StaticVerifier {
         if (BytecodeSupport.isArrayAllocation(instruction.opcode())) {
             return JdkCallSupport.isPlatformThrowableAssignable("java/lang/NegativeArraySizeException", catchType);
         }
+        if (instruction.opcode() == 83) return supportedArrayStoreThrowable(catchType);
         return supportedCheckcastThrowable(instruction, catchType);
+    }
+
+    private static boolean supportedArrayStoreThrowable(final String catchType) {
+        for (final String throwableType : BytecodeSupport.objectArrayStoreThrowableTypes()) {
+            if (JdkCallSupport.isPlatformThrowableAssignable(throwableType, catchType)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean supportedCheckcastThrowable(
@@ -3886,6 +3897,13 @@ public final class StaticVerifier {
                     "java/lang/NegativeArraySizeException"
                 )) {
                 result.add("java/lang/NegativeArraySizeException");
+            }
+            if (instruction.opcode() == 83) {
+                for (final String type : BytecodeSupport.objectArrayStoreThrowableTypes()) {
+                    if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
             }
             if (instruction.dynamicRef().isPresent()) {
                 final Optional<RecordObjectMethodsCall> record = RecordObjectMethodsCall.resolveToString(

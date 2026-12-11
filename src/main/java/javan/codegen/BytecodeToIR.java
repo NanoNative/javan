@@ -1081,6 +1081,13 @@ public final class BytecodeToIR {
                 && !caughtBy(classes, method, instruction.offset(), "java/lang/ClassCastException")) {
                 result.add("java/lang/ClassCastException");
             }
+            if (instruction.opcode() == 83) {
+                for (final String type : BytecodeSupport.objectArrayStoreThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.methodRef().isPresent()) {
                 for (final String throwableType : JdkCallSupport.transportedPlatformThrowableTypes(
                     instruction.methodRef().orElseThrow()
@@ -1746,6 +1753,9 @@ public final class BytecodeToIR {
         final Map<Integer, StackValue> pendingExceptionHandlerStacks
     ) {
         final Set<String> possibleTypes = new LinkedHashSet<>();
+        if (bytecodeInstruction.opcode() == 83) {
+            possibleTypes.addAll(BytecodeSupport.objectArrayStoreThrowableTypes());
+        }
         if (bytecodeInstruction.methodRef().isPresent()) {
             final MethodRef reference = bytecodeInstruction.methodRef().orElseThrow();
             if (JdkCallSupport.isCollectionObjectAddition(reference) || JdkCallSupport.isCollectionClear(reference)

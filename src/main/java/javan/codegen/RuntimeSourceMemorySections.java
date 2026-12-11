@@ -10202,11 +10202,150 @@ final class RuntimeSourceMemorySections {
             return values->values[index];
         }
 
+        static int javan_array_descriptor_valid(const char* descriptor) {
+            if (descriptor == NULL || descriptor[0] != '[') {
+                return 0;
+            }
+            const char* component = descriptor;
+            while (component[0] == '[') {
+                component++;
+            }
+            if (component[0] != '\\0'
+                && strchr("ZBSCIJFD", component[0]) != NULL
+                && component[1] == '\\0') {
+                return 1;
+            }
+            unsigned long length = (unsigned long) strlen(component);
+            return component[0] == 'L' && length >= 3UL && component[length - 1UL] == ';' ? 1 : 0;
+        }
+
+        static int javan_array_store_target_modeled(void* class_value) {
+            javan_runtime_class_state* state = javan_runtime_class_checked_unlocked(class_value);
+            if (state->exact_type_id != 0) {
+                return 1;
+            }
+            if (state->is_array == 0 || javan_array_descriptor_valid(state->binary_name) == 0) {
+                return 0;
+            }
+            void* component = javan_runtime_class_component_type_from_binary_name(state->binary_name);
+            return component != NULL ? javan_array_store_target_modeled(component) : 0;
+        }
+
+        static int javan_array_store_value_modeled(void* value) {
+            if (value == NULL || javan_builtin_enum_type(value) != NULL
+                || javan_application_enum_type_id(value) != 0
+                || javan_runtime_class_registry_contains(value) != 0
+                || javan_is_system_class_loader(value) != 0
+                || javan_registered_type_id(value) != 0) {
+                return 1;
+            }
+            javan_allocation_metadata snapshot;
+            if (javan_find_allocation(value, &snapshot) != 0) {
+                if (snapshot.kind == JAVAN_HEAP_KIND_ARRAY) {
+                    return javan_array_descriptor_valid(snapshot.array_class_name);
+                }
+                if (javan_runtime_class_type_id_for_runtime_kind(snapshot.runtime_kind) != 0
+                    || snapshot.runtime_kind == JAVAN_RUNTIME_KIND_PLAIN_OBJECT
+                    || snapshot.runtime_kind == JAVAN_RUNTIME_KIND_STRING
+                    || snapshot.runtime_kind == JAVAN_RUNTIME_KIND_OBJECT_LIST
+                    || snapshot.runtime_kind == JAVAN_RUNTIME_KIND_OBJECT_MAP
+                    || snapshot.runtime_kind == JAVAN_RUNTIME_KIND_CONSTRUCTOR
+                    || snapshot.runtime_kind == JAVAN_RUNTIME_KIND_FIELD) {
+                    return 1;
+                }
+                return 0;
+            }
+            return javan_probably_string_key(value);
+        }
+
+        static const char* javan_array_store_exact_type_name(void* value) {
+            const char* enum_type = javan_builtin_enum_type(value);
+            if (enum_type != NULL) {
+                return enum_type;
+            }
+            int type_id = javan_registered_type_id(value);
+            javan_allocation_metadata snapshot;
+            int found = javan_find_allocation(value, &snapshot);
+            if (type_id == 0 && found != 0) {
+                type_id = javan_runtime_class_type_id_for_runtime_kind(snapshot.runtime_kind);
+            }
+            if (type_id > 0) {
+                JavanTypeDescriptor* descriptor = javan_type_descriptor_for(type_id);
+                if (descriptor != NULL) {
+                    return descriptor->name;
+                }
+            }
+            const unsigned long platform_count = sizeof(javan_platform_class_entries)
+                / sizeof(javan_platform_class_entries[0]);
+            for (unsigned long index = 0; index < platform_count; index++) {
+                if (type_id == javan_platform_class_entries[index].type_id) {
+                    return javan_platform_class_entries[index].binary_name;
+                }
+            }
+            if (found != 0 && snapshot.runtime_kind == JAVAN_RUNTIME_KIND_STRING) {
+                return "java.lang.String";
+            }
+            if (found == 0 && type_id == 0 && javan_probably_string_key(value) != 0) {
+                return "java.lang.String";
+            }
+            return NULL;
+        }
+
+        static int javan_array_store_exact_type_match(const char* array_type, void* value) {
+            if (array_type == NULL || array_type[0] != '[' || array_type[1] != 'L') {
+                return 0;
+            }
+            const char* value_type = javan_array_store_exact_type_name(value);
+            if (value_type == NULL) {
+                return 0;
+            }
+            unsigned long value_length = (unsigned long) strlen(value_type);
+            unsigned long array_length = (unsigned long) strlen(array_type);
+            return array_length == value_length + 3UL
+                && memcmp(array_type + 2, value_type, value_length) == 0;
+        }
+
         void javan_object_array_set(void* array, int index, void* value) {
+            void* array_root = array;
+            void* value_root = value;
+            void* component_root = NULL;
+            void** roots[] = {
+                (void**) &array_root,
+                (void**) &value_root,
+                (void**) &component_root
+            };
             javan_runtime_lock_enter();
-            javan_object_array* values = (javan_object_array*) javan_array_checked(array);
-            javan_array_bounds_checked((javan_array_header*) values, index);
-            values->values[index] = value;
+            if (array_root == NULL) {
+                javan_pending_throw("java/lang/NullPointerException", NULL, NULL, NULL, NULL, -1, -1, NULL);
+                javan_runtime_lock_leave();
+                return;
+            }
+            javan_object_array* values = (javan_object_array*) array_root;
+            if (index < 0 || index >= values->length) {
+                javan_pending_throw("java/lang/ArrayIndexOutOfBoundsException", NULL, NULL, NULL, NULL, -1, -1, NULL);
+                javan_runtime_lock_leave();
+                return;
+            }
+            const char* class_name = values->class_name;
+            if (value_root != NULL && class_name != NULL
+                && strcmp(class_name, "[Ljava.lang.Object;") != 0
+                && javan_array_descriptor_valid(class_name) != 0
+                && (class_name[1] == 'L' || class_name[1] == '[')
+                && javan_array_store_exact_type_match(class_name, value_root) == 0) {
+                javan_root_frame_push(roots, 3);
+                component_root = javan_runtime_class_component_type_from_binary_name(class_name);
+                if (component_root != NULL
+                    && javan_class_is_instance(component_root, value_root) == 0
+                    && javan_array_store_target_modeled(component_root) != 0
+                    && javan_array_store_value_modeled(value_root) != 0) {
+                    javan_pending_throw("java/lang/ArrayStoreException", NULL, NULL, NULL, NULL, -1, -1, NULL);
+                    javan_root_frame_pop(roots);
+                    javan_runtime_lock_leave();
+                    return;
+                }
+                javan_root_frame_pop(roots);
+            }
+            values->values[index] = value_root;
             javan_runtime_lock_leave();
         }
 

@@ -990,6 +990,9 @@ public final class CCodegen {
         if (expression.kind() == IrExpression.Kind.CALL) {
             calls.add(expression.value());
         }
+        if (expression.kind() == IrExpression.Kind.ARRAY_ASSIGN_OBJECT) {
+            calls.add("javan_object_array_set");
+        }
         boolean nonFiniteFloatingLiteral = isNonFiniteFloatingLiteral(expression.value())
             && (expression.kind() == IrExpression.Kind.FLOAT_LITERAL
                 || expression.kind() == IrExpression.Kind.DOUBLE_LITERAL);
@@ -6682,7 +6685,8 @@ public final class CCodegen {
 
         private boolean classAssignability() {
             return methodInvocation() || constructorInvocation() || fieldGetObject() || fieldGetInt() || fieldGetBoolean() || fieldGetByte() || fieldGetShort() || fieldGetChar() || fieldGetLong() || fieldGetDouble() || fieldGetFloat() || fieldSetObject() || fieldSetInt() || fieldSetBoolean() || fieldSetByte() || fieldSetShort() || fieldSetChar() || fieldSetLong() || fieldSetDouble() || fieldSetFloat() || calls("javan_class_is_instance") || calls("javan_class_is_assignable_from")
-                || calls("javan_class_cast") || calls("javan_method_can_access") || calls("javan_record_shape_validate");
+                || calls("javan_class_cast") || calls("javan_method_can_access") || calls("javan_record_shape_validate")
+                || calls("javan_object_array_set");
         }
     }
 }

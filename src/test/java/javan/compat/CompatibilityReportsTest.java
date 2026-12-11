@@ -714,10 +714,10 @@ final class CompatibilityReportsTest {
             "A broad JDK-compatibility release must report:",
             "The first native release is scenario-bounded.",
             "not a release-completion percentage.",
-            "| support rows | 410 |",
-            "| pass rows | 408 |",
+            "| support rows | 411 |",
+            "| pass rows | 409 |",
             "| scoped rows | 2 |",
-            "| accounted rows | 408 |",
+            "| accounted rows | 409 |",
             "| unaccounted rows | 2 |"
         );
         assertThat(matrix).contains(

@@ -902,6 +902,122 @@ final class CliRuntimeTranslationIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void objectArrayStoresEnforceRuntimeComponentTypeAndMatchJvmOutput() throws Exception {
+        final Path project = project("object-array-store-checks");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private interface Marker {
+                }
+
+                private static class Base implements Marker {
+                }
+
+                private static final class Derived extends Base {
+                }
+
+                private Main() {
+                }
+
+                private static void store(final Object[] array, final int index, final Object value) {
+                    array[index] = value;
+                }
+
+                private static void rejectType(final Integer[] values) {
+                    try {
+                        store(values, 0, "wrong");
+                    } catch (final ArrayStoreException expected) {
+                        System.out.println("type");
+                    }
+                }
+
+                private static void rejectNested(final String[][] values) {
+                    final Integer[] wrong = new Integer[] {1};
+                    try {
+                        store(values, 0, wrong);
+                    } catch (final ArrayStoreException expected) {
+                        System.out.println("nested-type");
+                    }
+                }
+
+                private static void rejectNull() {
+                    try {
+                        store(null, -1, "wrong");
+                    } catch (final NullPointerException expected) {
+                        System.out.println("null");
+                    }
+                }
+
+                private static void rejectBounds() {
+                    try {
+                        store(new Integer[0], 1, "wrong");
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("bounds");
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final Integer[] integers = new Integer[1];
+                    rejectType(integers);
+                    System.out.println(integers[0] == null);
+                    store(integers, 0, Integer.valueOf(7));
+                    System.out.println(integers[0]);
+                    store(integers, 0, null);
+                    System.out.println(integers[0] == null);
+
+                    final Derived derived = new Derived();
+                    final Base[] bases = new Base[1];
+                    store(bases, 0, derived);
+                    System.out.println(bases[0] == derived);
+                    final Marker[] markers = new Marker[1];
+                    store(markers, 0, derived);
+                    System.out.println(markers[0] == derived);
+
+                    final String[][] nested = new String[1][];
+                    store(nested, 0, new String[] {"nested"});
+                    System.out.println(nested[0][0]);
+                    rejectNested(nested);
+
+                    final Object[] objects = new Object[1];
+                    store(objects, 0, "object");
+                    System.out.println(objects[0]);
+                    rejectNull();
+                    rejectBounds();
+                    store(objects, 0, "after");
+                    System.out.println(objects[0]);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult nativeRun = process(
+            project,
+            List.of(project.resolve(".javan/bin/object-array-store-checks").toString())
+        );
+        assertThat(nativeRun.exitCode()).as(nativeRun.stderr()).isZero();
+        assertThat(nativeRun.stdout())
+            .isEqualTo(jvmOutput)
+            .isEqualTo("""
+                type
+                true
+                7
+                true
+                true
+                true
+                nested
+                nested-type
+                object
+                null
+                bounds
+                after
+                """);
+    }
+
+    @Test
     void arraysCopyOfIntrinsicBuildsAndMatchesJvmOutput() throws Exception {
         final Path project = project("arrays-copy-of-intrinsic");
         writeJava(project, "com.acme.Main", """

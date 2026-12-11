@@ -542,6 +542,7 @@ public final class CompatibilityReports {
             pass("records-basic"),
             pass("object-fields"),
             pass("object-array"),
+            pass("object-array-store-covariance"),
             pass("multi-dimensional-array"),
             pass("int-array"),
             pass("long-array"),

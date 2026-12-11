@@ -3132,10 +3132,8 @@ final class RuntimeFilesTest {
         final Path runtime = new RuntimeFiles().write(tempDir);
 
         assertThat(Files.readString(runtime)).contains(
-            "void javan_object_array_set(void* array, int index, void* value) {\n"
-                + "    javan_runtime_lock_enter();\n"
-                + "    javan_object_array* values = (javan_object_array*) javan_array_checked(array);",
-            "values->values[index] = value;\n"
+            "void javan_object_array_set(void* array, int index, void* value) {",
+            "values->values[index] = value_root;\n"
                 + "    javan_runtime_lock_leave();",
             "if (result == NULL) {\n"
                 + "        javan_panic(\"invalid array copy result\");\n"

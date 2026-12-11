@@ -527,6 +527,13 @@ transport null-receiver `NullPointerException`. Boxed primitive value methods al
 null receiver as `NullPointerException`, including compiler-generated unboxing.
 Multi-dimensional array allocation evaluates every dimension before allocation, checks negative
 sizes in order, and supports partially allocated arrays and concurrent garbage collection.
+Reference array stores check a null receiver and bounds before component compatibility. For array
+components and values represented by the canonical runtime class metadata, incompatible stores
+transport `ArrayStoreException` through supported handler shapes. Null values, exact component
+types, retained application subtypes and interfaces, compatible nested arrays, and `Object[]`
+stores remain accepted. Opaque platform or legacy component and value types without canonical
+metadata retain the previous unchecked boundary to avoid rejecting valid stores. This does not
+extend the separate `System.arraycopy` scope.
 Array values converted to strings use their runtime array class name and identity hash, including
 cloned and copied arrays.
 Generated record `toString` supports primitive, boxed primitive, `String` and array components, plus
