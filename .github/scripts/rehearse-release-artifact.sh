@@ -228,7 +228,7 @@ ABI=$BUNDLE_ROOT/abi
   --bindings c,rust,go,python >/dev/null
 cc "$ABI/caller.c" "$ABI/.javan/dist/libnative-library.a" -o "$TMP/abi-caller"
 JAVAN_HEAP_LIMIT_BYTES=2048 "$TMP/abi-caller" >"$TMP/abi.out"
-for expected in '10' 'try-add:1:10' 'Hi Yuna' 'retained-bytes:3:1:4' 'byte-result-error:negative byte array length'; do
+for expected in '10' 'try-add:1:10' 'Hi Yuna' 'retained-bytes:3:1:4' 'utf16-v2:round-trip' 'byte-result-error:negative byte array length'; do
   grep -Fx "$expected" "$TMP/abi.out" >/dev/null
 done
 printf '%s\n' abi >>"$PASSED"

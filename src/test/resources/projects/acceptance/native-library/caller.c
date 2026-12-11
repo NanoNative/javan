@@ -4,6 +4,53 @@
 
 #include ".javan/dist/bindings/c/native-library.h"
 
+#if JAVAN_ABI_VERSION != 2 || JAVAN_ABI_STRING_UTF16 != 1
+#error Expected ABI v2 with length-based UTF-16 strings
+#endif
+
+static int verify_utf16(void) {
+    const uint16_t expected[] = {'A', 0, 0xd800, 'B'};
+    uint16_t borrowed[] = {'A', 0, 0xd800, 'B'};
+    const JavanUtf16View views[] = {{borrowed, 4}, {borrowed, 0}, {NULL, 0}};
+
+    for (size_t i = 0; i < sizeof(views) / sizeof(views[0]); i++) {
+        JavanResult write = javan_utf16_try_com_acme_Store_rememberString_string(views[i]);
+        const int written = write.ok;
+        javan_result_free(&write);
+        if (!written) {
+            fprintf(stderr, "UTF-16 input %zu was rejected\n", i);
+            return 0;
+        }
+        borrowed[0] = 'Z';
+
+        JavanUtf16String output = {NULL, 0};
+        JavanResult read = javan_utf16_try_com_acme_Store_lastString_void(&output);
+        const int matches = read.ok && output.length == views[i].length
+            && (output.data == NULL) == (views[i].data == NULL)
+            && output.data != borrowed
+            && (output.length == 0 || memcmp(output.data, expected, sizeof(expected)) == 0);
+        javan_result_free(&read);
+        if (output.data != borrowed) javan_free(output.data);
+        if (!matches) {
+            fprintf(stderr, "UTF-16 round trip %zu changed the value\n", i);
+            return 0;
+        }
+    }
+
+    const JavanUtf16View invalid = {NULL, 1};
+    JavanResult rejected = javan_utf16_try_com_acme_Store_rememberString_string(invalid);
+    const int invalid_reported = !rejected.ok && rejected.code != NULL
+        && strcmp(rejected.code, "JAVAN-ABI-INVALID-UTF16") == 0;
+    javan_result_free(&rejected);
+    if (!invalid_reported) {
+        fprintf(stderr, "Invalid UTF-16 view did not produce JAVAN-ABI-INVALID-UTF16\n");
+        return 0;
+    }
+
+    printf("utf16-v2:round-trip\n");
+    return 1;
+}
+
 int main(void) {
     printf("%d\n", javan_export_com_acme_Math_add_int_int(4, 6));
     int try_add = 0;
@@ -49,6 +96,7 @@ int main(void) {
     JavanByteArray retained_output = javan_export_com_acme_Store_lastBytes_void();
     printf("retained-bytes:%d:%d:%d\n", retained_output.data[0], retained_output.data[1], retained_output.data[2]);
     javan_free(retained_output.data);
+    if (!verify_utf16()) return 1;
     javan_export_com_acme_Store_clear_void();
 
     javan_clear_error();
