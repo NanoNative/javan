@@ -14,7 +14,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-final class CliMalformedUtf8IntegrationTest extends CliIntegrationSupport {
+final class MalformedUtf8CliTest extends CliIntegrationSupport {
     @Test
     void rejectsMalformedUtf8ConstantsLikeTheJvm() throws Exception {
         final ClassDesc subject = ClassDesc.of("dep.Subject");
