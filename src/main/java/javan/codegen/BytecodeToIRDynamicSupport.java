@@ -1616,6 +1616,18 @@ final class BytecodeToIRDynamicSupport {
                 )
             );
         }
+        if ("java/lang/Number".equals(jvmName)) {
+            return IrExpression.objectCall(
+                "javan_runtime_class_literal",
+                List.of(
+                    IrExpression.stringLiteral(binaryClassName(jvmName)),
+                    IrExpression.intLiteral(BytecodeToIR.CLASS_EXACT_NUMBER),
+                    IrExpression.intLiteral(0),
+                    IrExpression.intLiteral(0),
+                    IrExpression.intLiteral(0)
+                )
+            );
+        }
         if ("java/lang/Class".equals(jvmName)) {
             return IrExpression.objectCall(
                 "javan_runtime_class_literal",

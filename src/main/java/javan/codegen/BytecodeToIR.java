@@ -90,6 +90,7 @@ public final class BytecodeToIR {
     static final int CLASS_EXACT_PRIMITIVE_FLOAT = -2013;
     static final int CLASS_EXACT_PRIMITIVE_DOUBLE = -2014;
     static final int CLASS_EXACT_PRIMITIVE_VOID = -2015;
+    static final int CLASS_EXACT_NUMBER = -2016;
 
     /**
      * Lowers reachable methods to IR.

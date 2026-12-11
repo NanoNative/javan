@@ -790,13 +790,113 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
     }
 
     @Test
+    void assignsNumericWrappersToNumberFieldsAndMatchesClassSemantics() throws Exception {
+        final Path project = project("reflection-field-set-number");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import java.lang.reflect.Field;
+            public final class Main {
+                public static final class Model { public Number value; public Integer exact; }
+                static void reject(Field field, Model model, Object value, String name) throws Exception {
+                    try { field.set(model, value); }
+                    catch (IllegalArgumentException expected) { System.out.println(name); }
+                }
+                public static void main(String[] args) throws Exception {
+                    Model model = new Model(); Field field = Model.class.getDeclaredField("value");
+                    Object[] values = {
+                        Byte.valueOf((byte) -1), Short.valueOf((short) -2), Integer.valueOf(-3),
+                        Long.valueOf(-4L), Float.valueOf(-5.0F), Double.valueOf(-6.0D)
+                    };
+                    Field integerField = Model.class.getDeclaredField("exact"); Integer exact = Integer.valueOf(9);
+                    integerField.set(model, exact);
+                    if (model.exact != exact
+                        || integerField.getType() != Integer.class
+                        || Class.forName("java.lang.Integer") != Integer.class) throw new AssertionError();
+                    Class<?>[] types = {
+                        Byte.class, Short.class, Integer.class, Long.class, Float.class, Double.class
+                    };
+                    for (int index = 0; index < values.length; index++) {
+                        field.set(model, values[index]);
+                        if (model.value != values[index]) throw new AssertionError();
+                        if (!Number.class.isInstance(values[index])) throw new AssertionError();
+                        if (!Number.class.isAssignableFrom(types[index])) throw new AssertionError();
+                    }
+                    reject(field, model, Boolean.TRUE, "boolean");
+                    reject(field, model, Character.valueOf('x'), "character");
+                    if (Number.class.isInstance(Boolean.TRUE)
+                        || Number.class.isAssignableFrom(Boolean.class)
+                        || Number.class.isInstance(Character.valueOf('x'))
+                        || Number.class.isAssignableFrom(Character.class)
+                        || Integer.class.isAssignableFrom(Number.class)
+                        || Number.class.isInstance(null)) throw new AssertionError();
+                    field.set(model, null);
+                    if (model.value != null
+                        || field.getType() != Number.class
+                        || Class.forName("java.lang.Number") != Number.class) throw new AssertionError();
+                    System.out.println("ok");
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project, List.of(project.resolve(".javan/bin/reflection-field-set-number").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("boolean\ncharacter\nok\n");
+    }
+
+    @Test
+    void assignsNumericWrapperArraysToNumberArrayFieldsAndMatchesClassSemantics() throws Exception {
+        final Path project = project("reflection-field-set-number-array");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            import java.lang.reflect.Field;
+            public final class Main {
+                public static final class Model { public Number[] value; }
+                static void reject(Field field, Model model, Object value, String name) throws Exception {
+                    try { field.set(model, value); }
+                    catch (IllegalArgumentException expected) { System.out.println(name); }
+                }
+                public static void main(String[] args) throws Exception {
+                    Model model = new Model(); Field field = Model.class.getDeclaredField("value");
+                    Integer[] integerValues = new Integer[] { Integer.valueOf(7) }; Object integers = integerValues;
+                    if (!Number[].class.isInstance(integers)
+                        || !Number[].class.isAssignableFrom(integers.getClass())) throw new AssertionError();
+                    field.set(model, integers);
+                    if (model.value != integers
+                        || model.value[0] != integerValues[0]
+                        || field.getType() != Number[].class
+                        || Number[].class.getComponentType() != Number.class
+                        || Integer[].class.getComponentType() != Integer.class
+                        || Number[].class.isAssignableFrom(int[].class)
+                        || !int[].class.isInstance(new int[] { 1 })) throw new AssertionError();
+                    reject(field, model, new Boolean[] { Boolean.TRUE }, "boolean array");
+                    reject(field, model, new Character[] { Character.valueOf('x') }, "character array");
+                    if (Number[].class.isInstance(new Boolean[1])
+                        || Number[].class.isAssignableFrom(Boolean[].class)
+                        || Number[].class.isInstance(new Character[1])
+                        || Number[].class.isAssignableFrom(Character[].class)) throw new AssertionError();
+                    System.out.println("ok");
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project,
+            List.of(project.resolve(".javan/bin/reflection-field-set-number-array").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("boolean array\ncharacter array\nok\n");
+    }
+
+    @Test
     void preservesObjectFieldSetFailuresAndExcludedFields() throws Exception {
         final Path project = project("reflection-field-set-object-failures");
         writeJava(project, "other.Model", """
             package other;
             public final class Model {
                 public byte small; public char letter; public int number; public boolean flag;
-                public String text; public Number platform; public volatile int changing;
+                public String text; public volatile int changing;
                 public final int fixed = 1; private int secret;
             }
             """);
@@ -812,18 +912,12 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
                     Field number = Model.class.getDeclaredField("number");
                     Field flag = Model.class.getDeclaredField("flag");
                     Field text = Model.class.getDeclaredField("text");
-                    Field platform = Model.class.getDeclaredField("platform");
                     Field changing = Model.class.getDeclaredField("changing");
                     Field fixed = Model.class.getDeclaredField("fixed");
                     Field secret = Model.class.getDeclaredField("secret");
                     Object shortOne = Short.valueOf((short) 1); Object longOne = Long.valueOf(1);
                     Object intOne = Integer.valueOf(1); Object plain = new Object();
                     if (args.length != 0) {
-                        if (args[0].equals("platform")) {
-                            try { platform.set(model, intOne); System.out.println("platform accepted"); }
-                            catch (UnsupportedOperationException e) { System.out.println("platform unsupported"); }
-                            return;
-                        }
                         try { changing.set(model, intOne); }
                         catch (UnsupportedOperationException e) { System.out.println("volatile"); }
                         try { fixed.set(model, intOne); }
@@ -857,11 +951,6 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
             }
             """);
         final String expected = runJvm(project, "com.acme.Main");
-        final ProcessResult platformJvm = process(project, List.of(
-            CliTestHarness.currentJavaCommand(), "-cp", project.resolve("jvm-classes").toString(),
-            "com.acme.Main", "platform"));
-        assertThat(platformJvm.exitCode()).as(platformJvm.stderr()).isZero();
-        assertThat(platformJvm.stdout()).isEqualTo("platform accepted\n");
         final CliRun build = run(tempDir, "build", project.toString());
         assertThat(build.exitCode()).as(build.stderr()).isZero();
         final Path executable = project.resolve(".javan/bin/reflection-field-set-object-failures");
@@ -871,9 +960,6 @@ final class CliReflectionFieldIntegrationTest extends CliIntegrationSupport {
         final ProcessResult excluded = process(project, List.of(executable.toString(), "excluded"));
         assertThat(excluded.exitCode()).as(excluded.stderr()).isZero();
         assertThat(excluded.stdout()).isEqualTo("volatile\nfinal\n");
-        final ProcessResult platform = process(project, List.of(executable.toString(), "platform"));
-        assertThat(platform.exitCode()).as(platform.stderr()).isZero();
-        assertThat(platform.stdout()).isEqualTo("platform unsupported\n");
     }
 
     @Test

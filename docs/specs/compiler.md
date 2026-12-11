@@ -158,9 +158,13 @@ the matching wrapper type and Java's unboxing plus widening conversions; null, n
 boolean/character mismatches raise `IllegalArgumentException`. Reference fields accept null and
 assignable retained application values, `Object` values and supported arrays while preserving
 identity. Incompatible values for those modeled reference types raise `IllegalArgumentException`.
-Platform reference hierarchies not represented by the generated application-class model remain
-explicitly unsupported; for example, assigning the runtime boxed `Integer` value to a selected
-`Number` field raises `UnsupportedOperationException` pending a separate boxed hierarchy model.
+`Number` fields accept the runtime boxed `Byte`, `Short`, `Integer`, `Long`, `Float` and `Double`
+values, while rejecting `Boolean` and `Character` with `IllegalArgumentException`. The same fixed
+wrapper relation is visible through `Class.isInstance` and `Class.isAssignableFrom`, including
+Java's corresponding reference-array covariance for `Number[]`. Wrapper class literals, reflected
+field types, runtime classes and array components share one canonical identity. Other platform
+reference hierarchies not represented by the generated application-class model remain explicitly
+unsupported.
 Static access initializes the declaring class before value conversion and ignores the target.
 Volatile and final fields raise `UnsupportedOperationException`. Dynamic discovery and access
 override remain outside this closed-world reflection scope.
