@@ -7275,11 +7275,11 @@ final class CoreBehaviorTest {
     }
 
     @Test
-    void staticVerifierRejectsProtectedCallToGeneratedByteArrayReadHelper() {
+    void staticVerifierRejectsProtectedCallToGeneratedByteArrayWriteHelper() {
         final List<Diagnostic> diagnostics = verifyProtectedGeneratedHelper(
-            "()I",
-            instruction(0, 51, "baload"),
-            instruction(1, 172, "ireturn")
+            "()V",
+            instruction(0, 84, "bastore"),
+            instruction(1, 177, "return")
         );
 
         assertThat(diagnostics).extracting(Diagnostic::code).contains("JAVAN014");

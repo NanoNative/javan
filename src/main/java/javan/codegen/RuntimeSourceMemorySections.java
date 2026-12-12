@@ -10597,6 +10597,21 @@ final class RuntimeSourceMemorySections {
             return values->values[index];
         }
 
+        int javan_byte_array_get_pending(void* array, int index) {
+            if (array == NULL) {
+                javan_array_load_throw("java/lang/NullPointerException");
+                return 0;
+            }
+            javan_byte_array* values = (javan_byte_array*) array;
+            if (index < 0 || index >= values->length) {
+                javan_array_load_throw("java/lang/ArrayIndexOutOfBoundsException");
+                return 0;
+            }
+            return values->kind == JAVAN_ARRAY_KIND_BOOLEAN
+                ? values->values[index] != 0
+                : values->values[index];
+        }
+
         void javan_byte_array_set(void* array, int index, int value) {
             javan_byte_array* values = (javan_byte_array*) javan_array_checked(array);
             javan_array_bounds_checked((javan_array_header*) values, index);
@@ -10844,6 +10859,19 @@ final class RuntimeSourceMemorySections {
             return values->values[index];
         }
 
+        int javan_short_array_get_pending(void* array, int index) {
+            if (array == NULL) {
+                javan_array_load_throw("java/lang/NullPointerException");
+                return 0;
+            }
+            javan_short_array* values = (javan_short_array*) array;
+            if (index < 0 || index >= values->length) {
+                javan_array_load_throw("java/lang/ArrayIndexOutOfBoundsException");
+                return 0;
+            }
+            return values->values[index];
+        }
+
         void javan_short_array_set(void* array, int index, int value) {
             javan_short_array* values = (javan_short_array*) javan_array_checked(array);
             javan_array_bounds_checked((javan_array_header*) values, index);
@@ -10853,6 +10881,19 @@ final class RuntimeSourceMemorySections {
         int javan_char_array_get(void* array, int index) {
             javan_char_array* values = (javan_char_array*) javan_array_checked(array);
             javan_array_bounds_checked((javan_array_header*) values, index);
+            return values->values[index];
+        }
+
+        int javan_char_array_get_pending(void* array, int index) {
+            if (array == NULL) {
+                javan_array_load_throw("java/lang/NullPointerException");
+                return 0;
+            }
+            javan_char_array* values = (javan_char_array*) array;
+            if (index < 0 || index >= values->length) {
+                javan_array_load_throw("java/lang/ArrayIndexOutOfBoundsException");
+                return 0;
+            }
             return values->values[index];
         }
 

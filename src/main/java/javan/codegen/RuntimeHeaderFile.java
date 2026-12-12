@@ -367,6 +367,7 @@ final class RuntimeHeaderFile {
         void* javan_byte_array_new(int length);
         void* javan_boolean_array_new(int length);
         int javan_byte_array_get(void* array, int index);
+        int javan_byte_array_get_pending(void* array, int index);
         void javan_byte_array_set(void* array, int index, int value);
         void* javan_byte_array_from(const signed char* data, int length);
         JavanByteArray javan_byte_array_export(void* array);
@@ -374,6 +375,7 @@ final class RuntimeHeaderFile {
         JavanNativeImportedByteArray javan_native_import_byte_array(void* array);
         void* javan_short_array_new(int length);
         int javan_short_array_get(void* array, int index);
+        int javan_short_array_get_pending(void* array, int index);
         void javan_short_array_set(void* array, int index, int value);
         void* javan_char_array_new(int length);
         void* javan_character_to_chars(int value);
@@ -388,6 +390,7 @@ final class RuntimeHeaderFile {
         void* javan_string_to_char_array(const char* value);
         void javan_string_to_char_array_into(void** result, const char* value);
         int javan_char_array_get(void* array, int index);
+        int javan_char_array_get_pending(void* array, int index);
         void javan_char_array_set(void* array, int index, int value);
         int javan_array_length(void* array);
         void javan_arrays_copy_of_object_into(void** result, void* array, int new_length);

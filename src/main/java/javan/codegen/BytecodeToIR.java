@@ -1112,6 +1112,13 @@ public final class BytecodeToIR {
                     }
                 }
             }
+            if (instruction.opcode() >= 51 && instruction.opcode() <= 53) {
+                for (final String type : BytecodeSupport.narrowArrayLoadThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.opcode() == 190) {
                 for (final String type : BytecodeSupport.arrayLengthThrowableTypes()) {
                     if (!caughtBy(classes, method, instruction.offset(), type)) {
@@ -1803,6 +1810,9 @@ public final class BytecodeToIR {
         if (bytecodeInstruction.opcode() == 48 || bytecodeInstruction.opcode() == 49) {
             possibleTypes.addAll(BytecodeSupport.floatingArrayLoadThrowableTypes());
         }
+        if (bytecodeInstruction.opcode() >= 51 && bytecodeInstruction.opcode() <= 53) {
+            possibleTypes.addAll(BytecodeSupport.narrowArrayLoadThrowableTypes());
+        }
         if (bytecodeInstruction.opcode() == 83) {
             possibleTypes.addAll(BytecodeSupport.objectArrayStoreThrowableTypes());
         }
@@ -2376,13 +2386,16 @@ public final class BytecodeToIR {
                 );
                 break;
             case 51:
-                loadByteArray(classFile, method, stack);
-                break;
             case 52:
-                loadCharArray(classFile, method, stack);
-                break;
             case 53:
-                loadShortArray(classFile, method, stack);
+                loadNarrowArray(
+                    classFile,
+                    method,
+                    instruction,
+                    instructions,
+                    stack,
+                    localDeclarations
+                );
                 break;
             case 50:
                 loadObjectArray(classFile, method, instruction, instructions, stack, localDeclarations);
@@ -3687,34 +3700,37 @@ public final class BytecodeToIR {
         stack.add(StackValue.doubleExpression(IrExpression.doubleLocal(resultLocal)));
     }
 
-    static void loadByteArray(
+    static void loadNarrowArray(
         final ClassFile classFile,
         final MethodInfo method,
-        final List<StackValue> stack
+        final Instruction instruction,
+        final List<IrInstruction> instructions,
+        final List<StackValue> stack,
+        final Map<Integer, IrLocal> localDeclarations
     ) {
-        final IrExpression index = popInt(classFile, method, stack);
-        final IrExpression array = popObject(classFile, method, stack);
-        stack.add(StackValue.intExpression(IrExpression.byteArrayLoad(array, index)));
-    }
-
-    static void loadShortArray(
-        final ClassFile classFile,
-        final MethodInfo method,
-        final List<StackValue> stack
-    ) {
-        final IrExpression index = popInt(classFile, method, stack);
-        final IrExpression array = popObject(classFile, method, stack);
-        stack.add(StackValue.intExpression(IrExpression.shortArrayLoad(array, index)));
-    }
-
-    static void loadCharArray(
-        final ClassFile classFile,
-        final MethodInfo method,
-        final List<StackValue> stack
-    ) {
-        final IrExpression index = popInt(classFile, method, stack);
-        final IrExpression array = popObject(classFile, method, stack);
-        stack.add(StackValue.intExpression(IrExpression.charArrayLoad(array, index)));
+        IrExpression index = popInt(classFile, method, stack);
+        IrExpression array = popObject(classFile, method, stack);
+        if (!isRepeatableDuplicateExpression(array, Map.of())) {
+            final String arrayLocal = BytecodeToIRDynamicSupport.newObjectLocal(localDeclarations);
+            instructions.add(IrInstruction.assignObject(arrayLocal, array));
+            array = IrExpression.objectLocal(arrayLocal);
+        }
+        if (!stableArrayIndex(index)) {
+            final String indexLocal = BytecodeToIRDynamicSupport.newIntLocal(localDeclarations);
+            instructions.add(IrInstruction.assignInt(indexLocal, index));
+            index = IrExpression.intLocal(indexLocal);
+        }
+        final String resultLocal = BytecodeToIRDynamicSupport.newIntLocal(localDeclarations);
+        final IrExpression load;
+        if (instruction.opcode() == 51) {
+            load = IrExpression.pendingByteArrayLoad(array, index);
+        } else if (instruction.opcode() == 52) {
+            load = IrExpression.pendingCharArrayLoad(array, index);
+        } else {
+            load = IrExpression.pendingShortArrayLoad(array, index);
+        }
+        instructions.add(IrInstruction.assignInt(resultLocal, load));
+        stack.add(StackValue.intExpression(IrExpression.intLocal(resultLocal)));
     }
 
     static void storeObjectArray(

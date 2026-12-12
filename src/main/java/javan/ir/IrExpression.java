@@ -471,6 +471,17 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
     }
 
     /**
+     * Creates a byte-backed array load that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @return pending-aware load expression
+     */
+    public static IrExpression pendingByteArrayLoad(final IrExpression array, final IrExpression index) {
+        return new IrExpression(Kind.BYTE_ARRAY_LOAD, IrType.INT, "pending", List.of(array, index));
+    }
+
+    /**
      * Creates a short-array allocation expression.
      *
      * @param length array length expression
@@ -492,6 +503,17 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
     }
 
     /**
+     * Creates a short-array load that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @return pending-aware load expression
+     */
+    public static IrExpression pendingShortArrayLoad(final IrExpression array, final IrExpression index) {
+        return new IrExpression(Kind.SHORT_ARRAY_LOAD, IrType.INT, "pending", List.of(array, index));
+    }
+
+    /**
      * Creates a char-array allocation expression.
      *
      * @param length array length expression
@@ -510,6 +532,17 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
      */
     public static IrExpression charArrayLoad(final IrExpression array, final IrExpression index) {
         return new IrExpression(Kind.CHAR_ARRAY_LOAD, IrType.INT, "", List.of(array, index));
+    }
+
+    /**
+     * Creates a char-array load that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @return pending-aware load expression
+     */
+    public static IrExpression pendingCharArrayLoad(final IrExpression array, final IrExpression index) {
+        return new IrExpression(Kind.CHAR_ARRAY_LOAD, IrType.INT, "pending", List.of(array, index));
     }
 
     /**

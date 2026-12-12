@@ -146,19 +146,24 @@ final class CliMapEntryExceptionRangeIntegrationTest extends CliIntegrationSuppo
     }
 
     @Test
-    void rejectsUnmodeledByteArrayAccessInsideProtectedRange() throws Exception {
-        final Path project = project("unmodeled-byte-array-handler");
+    void rejectsUnmodeledByteArrayStoreInsideProtectedRange() throws Exception {
+        final Path project = project("unmodeled-byte-array-store-handler");
         writeJava(project, "com.acme.Main", """
             package com.acme;
             public final class Main {
-                public static void main(String[] args) {
-                    final byte[] values = {1};
-                    try { System.out.println(values[2]); }
+                private static void store(final byte[] values, final int index) {
+                    try { values[index] = 37; }
                     catch (ArrayIndexOutOfBoundsException expected) { System.out.println("bounds"); }
+                }
+                public static void main(String[] args) {
+                    final byte[] values = new byte[1];
+                    store(values, 0);
+                    System.out.println(values[0]);
+                    store(values, -1);
                 }
             }
             """);
-        assertThat(runJvm(project, "com.acme.Main")).isEqualTo("bounds\n");
+        assertThat(runJvm(project, "com.acme.Main")).isEqualTo("37\nbounds\n");
         final CliRun build = run(tempDir, "build", project.toString());
         assertThat(build.exitCode()).isNotZero();
         assertThat(build.stderr()).contains("JAVAN014");

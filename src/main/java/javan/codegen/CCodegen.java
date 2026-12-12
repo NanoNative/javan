@@ -4801,7 +4801,9 @@ public final class CCodegen {
                 case BOOLEAN_ARRAY_ALLOCATION:
                     return "javan_boolean_array_new(" + expression(expression.arguments().get(0)) + ")";
                 case BYTE_ARRAY_LOAD:
-                    return "javan_byte_array_get("
+                    return ("pending".equals(expression.value())
+                        ? "javan_byte_array_get_pending("
+                        : "javan_byte_array_get(")
                         + expression(expression.arguments().get(0))
                         + ", "
                         + expression(expression.arguments().get(1))
@@ -4809,7 +4811,9 @@ public final class CCodegen {
                 case SHORT_ARRAY_ALLOCATION:
                     return "javan_short_array_new(" + expression(expression.arguments().get(0)) + ")";
                 case SHORT_ARRAY_LOAD:
-                    return "javan_short_array_get("
+                    return ("pending".equals(expression.value())
+                        ? "javan_short_array_get_pending("
+                        : "javan_short_array_get(")
                         + expression(expression.arguments().get(0))
                         + ", "
                         + expression(expression.arguments().get(1))
@@ -4817,7 +4821,9 @@ public final class CCodegen {
                 case CHAR_ARRAY_ALLOCATION:
                     return "javan_char_array_new(" + expression(expression.arguments().get(0)) + ")";
                 case CHAR_ARRAY_LOAD:
-                    return "javan_char_array_get("
+                    return ("pending".equals(expression.value())
+                        ? "javan_char_array_get_pending("
+                        : "javan_char_array_get(")
                         + expression(expression.arguments().get(0))
                         + ", "
                         + expression(expression.arguments().get(1))

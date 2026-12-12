@@ -552,11 +552,12 @@ Reference array loads evaluate the array before the index, preserve successful o
 null elements, and transport `NullPointerException` or `ArrayIndexOutOfBoundsException` through
 supported handlers and generated callers. The index is evaluated even when the array is null, and
 null receiver failure takes precedence over an invalid index.
-Primitive `int[]`, `long[]`, `float[]` and `double[]` loads have the same evaluation,
-failure-order and exception-transport behavior. Floating-point loads preserve their exact
-binary representation, including signed zero, NaN payloads and infinities.
+All primitive array loads have the same evaluation, failure-order and exception-transport
+behavior. Byte and short loads sign-extend, char loads remain unsigned, and boolean loads
+normalize to zero or one. Floating-point loads preserve their exact binary representation,
+including signed zero, NaN payloads and infinities.
 Successful values, including zero, are loaded eagerly before later local assignments. Other
-primitive array load widths retain their existing runtime-helper boundary.
+primitive array operations retain their existing runtime-helper boundary.
 Reference array stores check a null receiver and bounds before component compatibility. For array
 components and values represented by the canonical runtime class metadata, incompatible stores
 transport `ArrayStoreException` through supported handler shapes. Null values, exact component
@@ -564,11 +565,11 @@ types, retained application subtypes and interfaces, compatible nested arrays, a
 stores remain accepted. Opaque platform or legacy component and value types without canonical
 metadata retain the previous unchecked boundary to avoid rejecting valid stores.
 Supported javac catch-all `finally` handlers may directly protect these checked reference stores,
-typed object, `int[]`, `long[]`, `float[]` and `double[]` element reads, array length reads, and
+typed object and primitive element reads, array length reads, and
 modeled throwing checkcasts to String, boxed primitive wrappers, built-in arrays, `Number` or
 `Number[]`. Cleanup runs exactly once
 before a successful return or before the original pending exception continues to a typed caller or
-the native boundary. Other primitive array element reads retain their existing handler boundary.
+the native boundary. Primitive array stores retain their existing handler boundary.
 `System.arraycopy` checks null operands, tracked array operands, primitive/reference compatibility
 and primitive component identity before checking ranges. Reference copies use the same modeled
 component compatibility as array stores, stop at the first incompatible value, preserve the valid

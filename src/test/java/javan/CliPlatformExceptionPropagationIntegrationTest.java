@@ -1395,6 +1395,287 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void narrowArrayLoadsPreserveValuesAndTransportFailures() throws Exception {
+        final Path project = project("narrow-array-load-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int completed;
+                private static int sequence;
+                private static int cleanups;
+
+                private Main() {
+                }
+
+                private static int loadByte(final byte[] values, final int index) {
+                    return values[index];
+                }
+
+                private static int loadBoolean(final boolean[] values, final int index) {
+                    return values[index] ? 1 : 0;
+                }
+
+                private static int loadChar(final char[] values, final int index) {
+                    return values[index];
+                }
+
+                private static int loadShort(final short[] values, final int index) {
+                    return values[index];
+                }
+
+                private static int byteCaller(final byte[] values, final int index) {
+                    final int result = loadByte(values, index);
+                    completed++;
+                    return result;
+                }
+
+                private static int booleanCaller(final boolean[] values, final int index) {
+                    final int result = loadBoolean(values, index);
+                    completed++;
+                    return result;
+                }
+
+                private static int charCaller(final char[] values, final int index) {
+                    final int result = loadChar(values, index);
+                    completed++;
+                    return result;
+                }
+
+                private static int shortCaller(final short[] values, final int index) {
+                    final int result = loadShort(values, index);
+                    completed++;
+                    return result;
+                }
+
+                private static int caughtByteNull(final byte[] values, final int index) {
+                    try {
+                        return byteCaller(values, index);
+                    } catch (final NullPointerException expected) {
+                        return -10;
+                    }
+                }
+
+                private static int caughtBooleanBounds(final boolean[] values, final int index) {
+                    try {
+                        return booleanCaller(values, index);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -20;
+                    }
+                }
+
+                private static int directCharBounds(final char[] values, final int index) {
+                    try {
+                        return values[index];
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -30;
+                    }
+                }
+
+                private static int directShortNull(final short[] values, final int index) {
+                    try {
+                        return values[index];
+                    } catch (final NullPointerException expected) {
+                        return -40;
+                    }
+                }
+
+                private static byte[] orderedArray(final byte[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static int orderedIndex(final int index) {
+                    sequence = sequence * 10 + 2;
+                    return index;
+                }
+
+                private static int orderedLoad(final byte[] values, final int index) {
+                    return orderedArray(values)[orderedIndex(index)];
+                }
+
+                private static int loadThenReplace(byte[] values) {
+                    return values[0] + (values = new byte[] {4})[0];
+                }
+
+                private static int mutateChar(final char[] values) {
+                    values[0] = 99;
+                    return 1;
+                }
+
+                private static int loadThenMutate(final char[] values) {
+                    return values[0] + mutateChar(values);
+                }
+
+                private static int byteFinally(final byte[] values, final int index) {
+                    try {
+                        return values[index];
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static int shortFinally(final short[] values, final int index) {
+                    try {
+                        return values[index];
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final byte[] bytes = {Byte.MIN_VALUE, Byte.MAX_VALUE};
+                    final boolean[] booleans = {false, true};
+                    final char[] chars = {0, Character.MAX_VALUE};
+                    final short[] shorts = {Short.MIN_VALUE, Short.MAX_VALUE};
+                    System.out.println(byteCaller(bytes, 0));
+                    System.out.println(byteCaller(bytes, 1));
+                    System.out.println(booleanCaller(booleans, 0));
+                    System.out.println(booleanCaller(booleans, 1));
+                    System.out.println(charCaller(chars, 0));
+                    System.out.println(charCaller(chars, 1));
+                    System.out.println(shortCaller(shorts, 0));
+                    System.out.println(shortCaller(shorts, 1));
+                    System.out.println(caughtByteNull(null, -1));
+                    System.out.println(caughtBooleanBounds(booleans, 2));
+                    System.out.println(directCharBounds(chars, -1));
+                    System.out.println(directShortNull(null, 2));
+                    System.out.println(completed);
+
+                    sequence = 0;
+                    try {
+                        orderedLoad(null, -1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("byte-null:" + sequence);
+                    }
+                    System.out.println(loadThenReplace(new byte[] {2}));
+                    final char[] mutable = {5};
+                    System.out.println(loadThenMutate(mutable) + ":" + (int) mutable[0]);
+
+                    try {
+                        byteFinally(null, -1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("byte-cleanup");
+                    }
+                    try {
+                        shortFinally(shorts, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("short-cleanup");
+                    }
+                    System.out.println(cleanups);
+                    System.out.println(byteFinally(bytes, 0));
+                    System.out.println(shortFinally(shorts, 1));
+                    System.out.println(cleanups);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> environment = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, environment)).isEqualTo(jvmOutput).isEqualTo("""
+            -128
+            127
+            0
+            1
+            0
+            65535
+            -32768
+            32767
+            -10
+            -20
+            -30
+            -40
+            8
+            byte-null:12
+            6
+            6:99
+            byte-cleanup
+            short-cleanup
+            2
+            -128
+            32767
+            4
+            """);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.stderr()).isEmpty();
+        assertThat(release.exitCode()).isZero();
+        final ProcessResult releaseRun = process(
+            project,
+            List.of(project.resolve(".javan/bin/narrow-array-load-transport").toString()),
+            defaultProcessTimeout(),
+            environment
+        );
+        assertThat(releaseRun.stderr()).isEmpty();
+        assertThat(releaseRun.exitCode()).isZero();
+        assertThat(releaseRun.stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
+    void uncaughtNarrowArrayLoadStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("narrow-array-load-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static int shortLoad(final short[] values, final int index) {
+                    return values[index];
+                }
+
+                private static int booleanLoad(final boolean[] values, final int index) {
+                    return values[index] ? 1 : 0;
+                }
+
+                private static void boundsCaller() {
+                    shortLoad(new short[1], 1);
+                    System.out.println("effect");
+                }
+
+                private static void nullCaller() {
+                    booleanLoad(null, -1);
+                    System.out.println("effect");
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    if (args.length == 0) {
+                        boundsCaller();
+                    } else {
+                        nullCaller();
+                    }
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult bounds = nativeRun(project);
+        assertThat(bounds.exitCode()).isNotZero();
+        assertThat(bounds.stdout()).isEqualTo("before\n");
+        assertThat(bounds.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "return values[index];"
+        );
+
+        final ProcessResult nullResult = process(
+            project,
+            List.of(project.resolve(".javan/bin/narrow-array-load-uncaught").toString(), "null")
+        );
+        assertThat(nullResult.exitCode()).isNotZero();
+        assertThat(nullResult.stdout()).isEqualTo("before\n");
+        assertThat(nullResult.stderr()).contains(
+            "java/lang/NullPointerException",
+            "return values[index] ? 1 : 0;"
+        );
+    }
+
+    @Test
     void arrayLengthPreservesValuesAndTransportsNullFailures() throws Exception {
         final Path project = project("array-length-transport");
         writeJava(project, "com.acme.Main", """

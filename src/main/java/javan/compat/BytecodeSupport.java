@@ -148,6 +148,15 @@ public final class BytecodeSupport {
     }
 
     /**
+     * Returns the platform exceptions that a narrow primitive array load can transport.
+     *
+     * @return ordered throwable internal names for {@code baload}, {@code caload} and {@code saload}
+     */
+    public static List<String> narrowArrayLoadThrowableTypes() {
+        return floatingArrayLoadThrowableTypes();
+    }
+
+    /**
      * Returns the platform exceptions that an array length read can transport.
      *
      * @return ordered throwable internal names for {@code arraylength}
