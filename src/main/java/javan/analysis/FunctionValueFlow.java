@@ -658,7 +658,7 @@ public final class FunctionValueFlow {
             final List<Integer> pending = new ArrayList<>();
             final boolean[] queued = new boolean[bytecode.size()];
             final FlowStatus status = new FlowStatus();
-            enqueue(states, pending, queued, 0, initialState(entryPoint, code.maxLocals(), status));
+            enqueue(states, pending, queued, 0, initialState(entryPoint, code.maxLocals(), status), classes);
             for (final javan.classfile.CodeException handler : code.exceptionTable()) {
                 final Integer handlerIndex = indexes.get(Integer.valueOf(handler.handlerPc()));
                 if (handlerIndex != null) {
@@ -671,7 +671,8 @@ public final class FunctionValueFlow {
                         pending,
                         queued,
                         handlerIndex.intValue(),
-                        new State(locals, List.of(new Slot(Fact.unsafe(), 1)), status)
+                        new State(locals, List.of(new Slot(Fact.unsafe(), 1)), status),
+                        classes
                     );
                 } else {
                     status.reject();
@@ -703,7 +704,7 @@ public final class FunctionValueFlow {
                     return;
                 }
                 for (final Integer successor : successors) {
-                    enqueue(states, pending, queued, successor.intValue(), state);
+                    enqueue(states, pending, queued, successor.intValue(), state, classes);
                 }
                 if (!status.supported()) {
                     markUnsafe(entryPoint, method);
@@ -1737,7 +1738,8 @@ public final class FunctionValueFlow {
         final List<Integer> pending,
         final boolean[] queued,
         final int index,
-        final State incoming
+        final State incoming,
+        final Map<String, ClassFile> classes
     ) {
         if (index < 0 || index >= states.length) {
             incoming.reject();
@@ -1751,7 +1753,7 @@ public final class FunctionValueFlow {
             }
             return;
         }
-        if (states[index].merge(incoming) && !queued[index]) {
+        if (states[index].merge(incoming, classes) && !queued[index]) {
             pending.add(Integer.valueOf(index));
             queued[index] = true;
         }
@@ -2313,6 +2315,100 @@ public final class FunctionValueFlow {
                 : new Fact(mergedKinds, List.copyOf(mergedTypes), false);
         }
 
+        private Fact mergeConditionalInlineEntryArray(
+            final Fact other,
+            final Map<String, ClassFile> classes
+        ) {
+            if ((kinds & INLINE_ENTRY_ARRAY) == 0
+                || kinds != other.kinds
+                || unknown != other.unknown
+                || !types.isEmpty()
+                || !other.types.isEmpty()
+                || elements == null
+                || other.elements == null) {
+                return null;
+            }
+            Fact changed = this;
+            Fact unchanged = other;
+            // A single overwrite prepends one immutable key node to the unchanged branch's exact tail.
+            for (int direction = 0; direction < 2; direction++) {
+                final Fact changedKey = changed.elements;
+                if (changedKey.entryIndex >= 0 && changedKey.elements == unchanged.elements) {
+                    Fact previousKey = unchanged.elements;
+                    while (previousKey != null && previousKey.entryIndex != changedKey.entryIndex) {
+                        previousKey = previousKey.elements;
+                    }
+                    if (previousKey != null) {
+                        final Fact mergedKey = changedKey.mergeValue(previousKey);
+                        final Fact candidate;
+                        if (mergedKey == changedKey) {
+                            candidate = changed;
+                        } else {
+                            final Fact joinedKey = new Fact(
+                                mergedKey.kinds,
+                                mergedKey.types,
+                                mergedKey.unknown,
+                                unchanged.elements,
+                                changedKey.entryIndex
+                            );
+                            candidate = new Fact(
+                                changed.kinds,
+                                changed.types,
+                                changed.unknown,
+                                joinedKey,
+                                changed.entryIndex
+                            );
+                        }
+                        return candidate.hasOnlySafeConditionalEntryKeys(classes) ? candidate : null;
+                    }
+                }
+                changed = other;
+                unchanged = this;
+            }
+            // Reprocessing either original arm must converge once the joined head already contains its key.
+            if (elements.entryIndex < 0
+                || elements.entryIndex != other.elements.entryIndex
+                || elements.elements == null
+                || elements.elements != other.elements.elements) {
+                return null;
+            }
+            Fact candidate = null;
+            if (elements.mergeValue(other.elements) == elements) {
+                candidate = this;
+            } else if (other.elements.mergeValue(elements) == other.elements) {
+                candidate = other;
+            }
+            return candidate != null && candidate.hasOnlySafeConditionalEntryKeys(classes) ? candidate : null;
+        }
+
+        private boolean hasOnlySafeConditionalEntryKeys(final Map<String, ClassFile> classes) {
+            final Set<Integer> assignedIndices = new HashSet<>();
+            Fact key = elements;
+            while (key != null) {
+                if (key.entryIndex < 0) {
+                    return false;
+                }
+                if (assignedIndices.add(Integer.valueOf(key.entryIndex)) && !key.isSafeConditionalEntryKey(classes)) {
+                    return false;
+                }
+                key = key.elements;
+            }
+            return !assignedIndices.isEmpty();
+        }
+
+        private boolean isSafeConditionalEntryKey(final Map<String, ClassFile> classes) {
+            if (unknown || kinds != CONCRETE || types.isEmpty()) {
+                return false;
+            }
+            for (final String type : types) {
+                final ClassFile owner = classes.get(type);
+                if (owner == null || !RecordMapKeySupport.isSafe(owner)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private Provenance provenance() {
             return new Provenance(types, unknown || kinds == 0);
         }
@@ -2394,6 +2490,50 @@ public final class FunctionValueFlow {
             return true;
         }
 
+        private Fact conditionalInlineEntryArrayMerge(
+            final State other,
+            final Map<String, ClassFile> classes
+        ) {
+            Fact leftArray = null;
+            Fact rightArray = null;
+            // Every alias must describe the same left/right array pair at this join.
+            for (int index = 0; index < locals.length; index++) {
+                final Fact left = locals[index];
+                final Fact right = other.locals[index];
+                if (((left.kinds() | right.kinds()) & INLINE_ENTRY_ARRAY) == 0) {
+                    continue;
+                }
+                if ((left.kinds() & INLINE_ENTRY_ARRAY) == 0 || (right.kinds() & INLINE_ENTRY_ARRAY) == 0) {
+                    return null;
+                }
+                if (leftArray == null) {
+                    leftArray = left;
+                    rightArray = right;
+                } else if (leftArray != left || rightArray != right) {
+                    return null;
+                }
+            }
+            for (int index = 0; index < stack.size(); index++) {
+                final Fact left = stack.get(index).fact();
+                final Fact right = other.stack.get(index).fact();
+                if (((left.kinds() | right.kinds()) & INLINE_ENTRY_ARRAY) == 0) {
+                    continue;
+                }
+                if ((left.kinds() & INLINE_ENTRY_ARRAY) == 0 || (right.kinds() & INLINE_ENTRY_ARRAY) == 0) {
+                    return null;
+                }
+                if (leftArray == null) {
+                    leftArray = left;
+                    rightArray = right;
+                } else if (leftArray != left || rightArray != right) {
+                    return null;
+                }
+            }
+            return leftArray == null || leftArray == rightArray
+                ? null
+                : leftArray.mergeConditionalInlineEntryArray(rightArray, classes);
+        }
+
         private void clearInlineEntryArrays() {
             if (!inlineEntryArrays) return;
             inlineEntryArrays = false;
@@ -2432,20 +2572,31 @@ public final class FunctionValueFlow {
             }
         }
 
-        private boolean merge(final State incoming) {
+        private boolean merge(final State incoming, final Map<String, ClassFile> classes) {
             if (locals.length != incoming.locals.length || stack.size() != incoming.stack.size()) {
                 reject();
                 return false;
             }
             boolean changed = false;
             State source = incoming;
+            Fact mergedInlineEntryArray = null;
             if ((inlineEntryArrays || incoming.inlineEntryArrays) && !hasSameInlineEntryArrays(incoming)) {
-                changed = inlineEntryArrays;
-                clearInlineEntryArrays();
-                source = incoming.copy();
-                source.clearInlineEntryArrays();
+                mergedInlineEntryArray = conditionalInlineEntryArrayMerge(incoming, classes);
+                if (mergedInlineEntryArray == null) {
+                    changed = inlineEntryArrays;
+                    clearInlineEntryArrays();
+                    source = incoming.copy();
+                    source.clearInlineEntryArrays();
+                }
             }
             for (int index = 0; index < locals.length; index++) {
+                if (mergedInlineEntryArray != null && (locals[index].kinds() & INLINE_ENTRY_ARRAY) != 0) {
+                    if (locals[index] != mergedInlineEntryArray) {
+                        locals[index] = mergedInlineEntryArray;
+                        changed = true;
+                    }
+                    continue;
+                }
                 if ((locals[index].kinds() & INLINE_ENTRY_ARRAY) != 0 && locals[index] == source.locals[index]) continue;
                 final Fact merged = locals[index].merge(source.locals[index]);
                 if (merged != locals[index]) {
@@ -2459,6 +2610,13 @@ public final class FunctionValueFlow {
                 if (current.width() != other.width()) {
                     reject();
                     return false;
+                }
+                if (mergedInlineEntryArray != null && (current.fact().kinds() & INLINE_ENTRY_ARRAY) != 0) {
+                    if (current.fact() != mergedInlineEntryArray) {
+                        stack.set(index, new Slot(mergedInlineEntryArray, current.width(), current.literal()));
+                        changed = true;
+                    }
+                    continue;
                 }
                 if ((current.fact().kinds() & INLINE_ENTRY_ARRAY) != 0 && current.fact() == other.fact()) continue;
                 final Fact merged = current.fact().merge(other.fact());

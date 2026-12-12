@@ -282,8 +282,10 @@ or on the operand stack. Each entry's key flow is bounded to four exact types. T
 analysis discards earlier keys when a later assignment has the same proven literal index; unknown
 indices retain all possible keys. Unrelated static and instance field reads, array-length reads
 and discarded call results preserve the fact. An unchanged array also retains its fact across supported branches
-and loop joins. The fact is discarded when the array escapes, different array states meet, or an
-unsupported stack operation occurs.
+and loop joins. A single conditional assignment at one proven literal index retains the unchanged
+and replacement keys only when every possible live key is an exact canonical generated record
+over primitive and String components. The fact is discarded when the array escapes,
+different array states meet, or an unsupported stack operation occurs.
 Other entry arrays can use callbacks already retained by another proven call.
 Inherited platform key methods, application-defined map
 value equality and other custom key queries through map views remain incomplete.
