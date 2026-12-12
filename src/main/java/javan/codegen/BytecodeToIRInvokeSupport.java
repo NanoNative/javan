@@ -128,7 +128,7 @@ final class BytecodeToIRInvokeSupport {
         final SourceLineIndex sourceLines
     ) {
         final String target = instruction.className().orElseThrow();
-        if (!JdkCallSupport.isRuntimeCheckcastTarget(target)) {
+        if (!JdkCallSupport.isRuntimeCheckcastTarget(classes, target)) {
             return false;
         }
         final String valueLocal = "object" + localDeclarations.size();
@@ -155,6 +155,15 @@ final class BytecodeToIRInvokeSupport {
             targetAcceptsValue = IrExpression.intCall(
                 "javan_object_builtin_instance_of",
                 List.of(value, IrExpression.intLiteral(builtinArrayTargetId.orElseThrow()))
+            );
+        } else if (JdkCallSupport.isFinalApplicationRuntimeCheckcastTarget(classes, target)) {
+            targetAcceptsValue = instanceOfExpression(
+                classes,
+                classFile,
+                method,
+                instruction,
+                target,
+                value
             );
         } else {
             targetAcceptsValue = IrExpression.intCall(

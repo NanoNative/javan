@@ -1458,6 +1458,167 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void finalApplicationCheckcastPreservesIdentityAndTransportsFailuresAcrossCaller() throws Exception {
+        final Path project = project("final-application-checkcast-caller");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+                private static int cleanups;
+
+                private Main() {
+                }
+
+                private static final class Expected {
+                }
+
+                private static final class Other {
+                }
+
+                private static Expected cast(final Object value) {
+                    return (Expected) value;
+                }
+
+                private static Expected caller(final Object value) {
+                    final Expected result = cast(value);
+                    effects++;
+                    return result;
+                }
+
+                private static boolean directFailure(final Object value) {
+                    try {
+                        cast(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static boolean callerFailure(final Object value) {
+                    try {
+                        caller(value);
+                        return false;
+                    } catch (final ClassCastException expected) {
+                        return true;
+                    }
+                }
+
+                private static Expected castWithCleanup(final Object value) {
+                    try {
+                        return (Expected) value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final Expected expected = new Expected();
+                    final Other other = new Other();
+                    System.out.println(caller(expected) == expected);
+                    System.out.println(caller(null) == null);
+                    System.out.println(effects);
+                    System.out.println(directFailure(other));
+                    System.out.println(callerFailure(other));
+                    System.out.println(effects);
+                    System.out.println(caller(expected) == expected);
+                    System.out.println(effects);
+                    System.out.println(castWithCleanup(expected) == expected);
+                    System.out.println(castWithCleanup(null) == null);
+                    try {
+                        castWithCleanup(other);
+                    } catch (final ClassCastException expectedFailure) {
+                        System.out.println("cleanup-failure");
+                    }
+                    System.out.println(cleanups);
+                    System.out.println(castWithCleanup(expected) == expected);
+                    System.out.println(cleanups);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> environment = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, environment)).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            2
+            true
+            true
+            2
+            true
+            3
+            true
+            true
+            cleanup-failure
+            3
+            true
+            4
+            """);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.stderr()).isEmpty();
+        assertThat(release.exitCode()).isZero();
+        final ProcessResult releaseRun = process(
+            project,
+            List.of(project.resolve(".javan/bin/final-application-checkcast-caller").toString()),
+            defaultProcessTimeout(),
+            environment
+        );
+        assertThat(releaseRun.stderr()).isEmpty();
+        assertThat(releaseRun.exitCode()).isZero();
+        assertThat(releaseRun.stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
+    void uncaughtFinalApplicationCheckcastStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("final-application-checkcast-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static final class Expected {
+                }
+
+                private static final class Other {
+                }
+
+                private static Expected cast(final Object value) {
+                    return (Expected) value;
+                }
+
+                private static Expected caller(final Object value) {
+                    final Expected result = cast(value);
+                    System.out.println("effect");
+                    return result;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    caller(new Other());
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains(
+            "java/lang/ClassCastException",
+            "return (Expected) value;"
+        );
+    }
+
+    @Test
     void uncaughtStringCheckcastStopsCallerBeforeSideEffects() throws Exception {
         final Path project = project("string-checkcast-uncaught");
         writeJava(project, "com.acme.Main", """
@@ -2236,7 +2397,7 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
                 private Main() {
                 }
 
-                private static final class Expected {
+                private static class Expected {
                 }
 
                 private static boolean accepts(final Object array, final Object value) {

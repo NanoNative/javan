@@ -67,7 +67,10 @@ Closed-world support includes:
   to reference arrays. Exact `checkcast String`, `checkcast String[]`, the eight boxed primitive
   wrappers, `Object[]`, the eight one-dimensional primitive array descriptors, `checkcast Number`
   and `checkcast Number[]` preserve accepted identity and null and transport `ClassCastException`
-  for rejected values, including through generated application callers.
+  for rejected values, including through generated application callers. The same ordinary cast
+  behavior applies to an exact final application class backed by generated object type metadata.
+  Application interfaces, non-final classes, enums, throwable classes and dependency-owned classes
+  are not admitted by that final-class rule.
   `Object[]` accepts compatible reference arrays, including multidimensional primitive arrays.
   Exact `checkcast Object` remains nonthrowing. Other raw `checkcast` targets, nested or arbitrary
   reference-array targets, multidimensional `Number[]` opcode targets and application `Number` or

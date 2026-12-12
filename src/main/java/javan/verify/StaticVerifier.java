@@ -1667,7 +1667,7 @@ public final class StaticVerifier {
         if (normalBranchEntersHandlerBody(code)) {
             return true;
         }
-        if (boundedTypedHandlerSetCandidate(code)
+        if (boundedTypedHandlerSetCandidate(classes, code)
             && hasUnsupportedIndividualHandler(classes, currentOwner, method, code, reachableEntries)) {
             return !supportedBoundedTypedHandlerSet(classes, method, code);
         }
@@ -1694,7 +1694,10 @@ public final class StaticVerifier {
         return false;
     }
 
-    private static boolean boundedTypedHandlerSetCandidate(final CodeAttribute code) {
+    private static boolean boundedTypedHandlerSetCandidate(
+        final Map<String, ClassFile> classes,
+        final CodeAttribute code
+    ) {
         final List<CodeException> handlers = code.exceptionTable();
         if (handlers.isEmpty() || code.exceptionTableLength() != handlers.size()) {
             return false;
@@ -1710,7 +1713,7 @@ public final class StaticVerifier {
                     exactNumberCheckcast = true;
                 }
             }
-            if (!exactNumberCheckcast && !boundedModeledCheckcastComparisonRange(code, handler)) {
+            if (!exactNumberCheckcast && !boundedModeledCheckcastComparisonRange(classes, code, handler)) {
                 return false;
             }
         }
@@ -1943,6 +1946,7 @@ public final class StaticVerifier {
     }
 
     private static boolean boundedModeledCheckcastComparisonRange(
+        final Map<String, ClassFile> classes,
         final CodeAttribute code,
         final CodeException handler
     ) {
@@ -1957,10 +1961,10 @@ public final class StaticVerifier {
             }
             if (instruction.opcode() == 192) {
                 final String target = instruction.className().orElse("");
-                if (!JdkCallSupport.isRuntimeCheckcastTarget(target)) {
+                if (!JdkCallSupport.isRuntimeCheckcastTarget(classes, target)) {
                     return false;
                 }
-                modeledCheckcast |= JdkCallSupport.isThrowingRuntimeCheckcastTarget(target);
+                modeledCheckcast |= JdkCallSupport.isThrowingRuntimeCheckcastTarget(classes, target);
                 continue;
             }
             if (modeledCheckcast && (instruction.opcode() == 165 || instruction.opcode() == 166)) {
@@ -2180,8 +2184,8 @@ public final class StaticVerifier {
         if (opcode == 192) {
             final String target = instruction.className().orElse("");
             if ("java/lang/Number".equals(target)
-                || JdkCallSupport.isThrowingRuntimeCheckcastTarget(target)
-                    && boundedModeledCheckcastComparisonRange(code, handler)) {
+                || JdkCallSupport.isThrowingRuntimeCheckcastTarget(classes, target)
+                    && boundedModeledCheckcastComparisonRange(classes, code, handler)) {
                 return true;
             }
         }
@@ -2225,7 +2229,7 @@ public final class StaticVerifier {
             if (instruction.offset() < handler.startPc() || instruction.offset() >= handler.endPc()) {
                 continue;
             }
-            if (supportedCheckcastThrowable(instruction, catchType)
+            if (supportedCheckcastThrowable(classes, instruction, catchType)
                 || boundedCallTransportsTo(classes, instruction, catchType)
                 || boundedDynamicTransportsTo(classes, method, instruction, catchType)) {
                 return true;
@@ -2416,7 +2420,7 @@ public final class StaticVerifier {
             if (instruction.opcode() == 191) {
                 hasThrowableTransport = 1;
             }
-            if (supportedProtectedOpcodeThrowable(instruction, catchType)) {
+            if (supportedProtectedOpcodeThrowable(classes, instruction, catchType)) {
                 hasThrowableTransport = 1;
             }
             if (supportedGeneratedThrowableCall(classes, instruction)) {
@@ -2488,7 +2492,7 @@ public final class StaticVerifier {
                 && !freshCharacterArrayLength
                 && !initialization
                 && !supportedApplicationThrowableInstruction(classes, instruction)
-                && !supportedProtectedOpcode(instruction, catchType)
+                && !supportedProtectedOpcode(classes, instruction, catchType)
                 && !supportedGeneratedThrowableCall(classes, instruction)
                 && !supportedTransportedThrowableCall(classes, instruction, catchType)
                 && !supportedThrowableFieldPreparation(classes, instruction)
@@ -2754,7 +2758,10 @@ public final class StaticVerifier {
     ) {
         if (instruction.opcode() == 192) {
             return instruction.className().isPresent()
-                && JdkCallSupport.isRuntimeCheckcastTarget(instruction.className().orElseThrow());
+                && JdkCallSupport.isRuntimeCheckcastTarget(
+                    classes,
+                    instruction.className().orElseThrow()
+                );
         }
         if (instruction.methodRef().isEmpty()) {
             return false;
@@ -3361,6 +3368,7 @@ public final class StaticVerifier {
                     handler.catchType().orElseThrow()
                 )) {
                 if (!supportedCheckcastThrowable(
+                    classes,
                     instruction,
                     handler.catchType().orElseThrow()
                 )) {
@@ -3399,7 +3407,11 @@ public final class StaticVerifier {
         return protectedInstructions > 0;
     }
 
-    private static boolean supportedProtectedOpcode(final Instruction instruction, final String catchType) {
+    private static boolean supportedProtectedOpcode(
+        final Map<String, ClassFile> classes,
+        final Instruction instruction,
+        final String catchType
+    ) {
         if (BytecodeSupport.isArrayAllocation(instruction.opcode())) return true;
         if (supportedArrayReadThrowable(instruction, catchType)) {
             return true;
@@ -3407,10 +3419,14 @@ public final class StaticVerifier {
         if (instruction.opcode() == 83) {
             return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
         }
-        return supportedCheckcastThrowable(instruction, catchType);
+        return supportedCheckcastThrowable(classes, instruction, catchType);
     }
 
-    private static boolean supportedProtectedOpcodeThrowable(final Instruction instruction, final String catchType) {
+    private static boolean supportedProtectedOpcodeThrowable(
+        final Map<String, ClassFile> classes,
+        final Instruction instruction,
+        final String catchType
+    ) {
         if (BytecodeSupport.isArrayAllocation(instruction.opcode())) {
             return JdkCallSupport.isPlatformThrowableAssignable("java/lang/NegativeArraySizeException", catchType);
         }
@@ -3420,7 +3436,7 @@ public final class StaticVerifier {
         if (instruction.opcode() == 83) {
             return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
         }
-        return supportedCheckcastThrowable(instruction, catchType);
+        return supportedCheckcastThrowable(classes, instruction, catchType);
     }
 
     private static boolean supportedArrayThrowable(
@@ -3455,12 +3471,13 @@ public final class StaticVerifier {
     }
 
     private static boolean supportedCheckcastThrowable(
+        final Map<String, ClassFile> classes,
         final Instruction instruction,
         final String catchType
     ) {
         return instruction.opcode() == 192
             && instruction.className().isPresent()
-            && JdkCallSupport.isRuntimeCheckcastTarget(instruction.className().orElseThrow())
+            && JdkCallSupport.isRuntimeCheckcastTarget(classes, instruction.className().orElseThrow())
             && JdkCallSupport.isPlatformThrowableAssignable(
                 "java/lang/ClassCastException",
                 catchType
@@ -3968,7 +3985,10 @@ public final class StaticVerifier {
             }
             if (instruction.opcode() == 192
                 && instruction.className().isPresent()
-                && JdkCallSupport.isThrowingRuntimeCheckcastTarget(instruction.className().orElseThrow())
+                && JdkCallSupport.isThrowingRuntimeCheckcastTarget(
+                    classes,
+                    instruction.className().orElseThrow()
+                )
                 && !caughtByThrowableHandler(
                     classes,
                     code,
@@ -4593,8 +4613,11 @@ public final class StaticVerifier {
                 && !(instruction.opcode() == 83 && supportedArrayThrowable(
                     BytecodeSupport.objectArrayStoreThrowableTypes(), "java/lang/Throwable"))
                 && !(instruction.className().isPresent()
-                    && JdkCallSupport.isThrowingRuntimeCheckcastTarget(instruction.className().orElseThrow())
-                    && supportedCheckcastThrowable(instruction, "java/lang/Throwable"))
+                    && JdkCallSupport.isThrowingRuntimeCheckcastTarget(
+                        classes,
+                        instruction.className().orElseThrow()
+                    )
+                    && supportedCheckcastThrowable(classes, instruction, "java/lang/Throwable"))
                 && !supportedInterruptedWaitProtectedInstruction(instruction)
                 && !supportedFinallyProtectedLocalInstruction(instruction)
                 && !supportedFinallyProtectedControlInstruction(instruction)

@@ -1931,6 +1931,22 @@ public final class JdkCallSupport {
     }
 
     /**
+     * Returns whether the runtime can enforce an ordinary checkcast to the exact target in the
+     * supplied closed world.
+     *
+     * @param classes parsed closed-world classes
+     * @param target JVM internal target name
+     * @return true when the target uses the modeled runtime checkcast path
+     */
+    public static boolean isRuntimeCheckcastTarget(
+        final Map<String, ClassFile> classes,
+        final String target
+    ) {
+        return isRuntimeCheckcastTarget(target)
+            || isFinalApplicationRuntimeCheckcastTarget(classes, target);
+    }
+
+    /**
      * Returns whether an enforced runtime checkcast can reject a non-null value.
      *
      * @param target JVM internal target name
@@ -1940,6 +1956,59 @@ public final class JdkCallSupport {
         return isClassBackedRuntimeTypeTarget(target)
             || isBoxedPrimitiveRuntimeTypeTarget(target)
             || (target != null && target.startsWith("[") && builtinInstanceOfTargetId(target).isPresent());
+    }
+
+    /**
+     * Returns whether an enforced runtime checkcast can reject a non-null value in the supplied
+     * closed world.
+     *
+     * @param classes parsed closed-world classes
+     * @param target JVM internal target name
+     * @return true when the modeled target can transport {@code ClassCastException}
+     */
+    public static boolean isThrowingRuntimeCheckcastTarget(
+        final Map<String, ClassFile> classes,
+        final String target
+    ) {
+        return isThrowingRuntimeCheckcastTarget(target)
+            || isFinalApplicationRuntimeCheckcastTarget(classes, target);
+    }
+
+    /**
+     * Returns whether the target is a final application class represented by generated object
+     * type metadata. Interfaces, enums, dependencies and throwable objects retain their separate
+     * runtime models.
+     *
+     * @param classes parsed closed-world classes
+     * @param target JVM internal target name
+     * @return true for an exact generated application-object target
+     */
+    public static boolean isFinalApplicationRuntimeCheckcastTarget(
+        final Map<String, ClassFile> classes,
+        final String target
+    ) {
+        final ClassFile targetClass = classes.get(target);
+        if (targetClass == null
+            || !targetClass.application()
+            || !targetClass.isFinal()
+            || targetClass.isInterface()
+            || targetClass.isEnum()) {
+            return false;
+        }
+        String current = target;
+        final List<String> visited = new ArrayList<>();
+        while (current != null && !current.isEmpty()) {
+            if (isPlatformThrowable(current) || visited.contains(current)) {
+                return false;
+            }
+            visited.add(current);
+            final ClassFile currentClass = classes.get(current);
+            if (currentClass == null) {
+                return true;
+            }
+            current = currentClass.superName();
+        }
+        return true;
     }
 
     /**
