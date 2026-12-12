@@ -124,13 +124,35 @@ final class CliMapEntryExceptionRangeIntegrationTest extends CliIntegrationSuppo
     }
 
     @Test
-    void rejectsUnprovenArrayAccessInsideProtectedRange() throws Exception {
-        final Path project = project("unproven-array-handler");
+    void catchesIntArrayBoundsFailureInsideProtectedRange() throws Exception {
+        final Path project = project("int-array-bounds-handler");
         writeJava(project, "com.acme.Main", """
             package com.acme;
             public final class Main {
                 public static void main(String[] args) {
-                    int[] values = {1};
+                    final int[] values = {1};
+                    try { System.out.println(values[2]); }
+                    catch (ArrayIndexOutOfBoundsException expected) { System.out.println("bounds"); }
+                }
+            }
+            """);
+        final String expected = runJvm(project, "com.acme.Main");
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project,
+            List.of(project.resolve(".javan/bin/int-array-bounds-handler").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("bounds\n");
+    }
+
+    @Test
+    void rejectsUnmodeledFloatArrayAccessInsideProtectedRange() throws Exception {
+        final Path project = project("unmodeled-float-array-handler");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            public final class Main {
+                public static void main(String[] args) {
+                    final float[] values = {1.0F};
                     try { System.out.println(values[2]); }
                     catch (ArrayIndexOutOfBoundsException expected) { System.out.println("bounds"); }
                 }
