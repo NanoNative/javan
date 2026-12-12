@@ -2401,6 +2401,16 @@ final class JdkCallableAccountingTest {
     }
 
     @Test
+    void marksAtomicLongOldValueIncrementAndDecrementAsSupported() {
+        assertThat(JdkCallableAccounting.status(new MethodRef(
+            "java/util/concurrent/atomic/AtomicLong", "getAndIncrement", "()J"
+        ))).isEqualTo(JdkCallableAccounting.Status.SUPPORTED);
+        assertThat(JdkCallableAccounting.status(new MethodRef(
+            "java/util/concurrent/atomic/AtomicLong", "getAndDecrement", "()J"
+        ))).isEqualTo(JdkCallableAccounting.Status.SUPPORTED);
+    }
+
+    @Test
     void marksAtomicReferenceGetAsSupported() {
         assertThat(JdkCallableAccounting.status(new MethodRef("java/util/concurrent/atomic/AtomicReference", "get", "()Ljava/lang/Object;")))
             .isEqualTo(JdkCallableAccounting.Status.SUPPORTED);

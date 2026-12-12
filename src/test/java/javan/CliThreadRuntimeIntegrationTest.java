@@ -44,6 +44,124 @@ import static org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD;
 @NativeTest
 final class CliThreadRuntimeIntegrationTest extends CliIntegrationSupport {
     @Test
+    void atomicLongOldValueIncrementAndDecrementMatchJvm() throws Exception {
+        final Path project = project("atomic-long-old-value-increment-decrement");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            import java.util.concurrent.atomic.AtomicLong;
+
+            public final class Main {
+                private static int completed;
+                private static int cleanups;
+
+                private Main() {
+                }
+
+                private static long caller(final AtomicLong value) {
+                    final long previous = value.getAndIncrement();
+                    completed++;
+                    return previous;
+                }
+
+                private static long withCleanup(final AtomicLong value) {
+                    try {
+                        return value.getAndDecrement();
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final AtomicLong boundary = new AtomicLong(Long.MAX_VALUE);
+                    System.out.println(boundary.getAndIncrement());
+                    System.out.println(boundary.get());
+                    System.out.println(boundary.getAndDecrement());
+                    System.out.println(boundary.get());
+                    boundary.set(Long.MIN_VALUE);
+                    System.out.println(boundary.getAndDecrement());
+                    System.out.println(boundary.get());
+                    System.out.println(boundary.getAndIncrement());
+                    System.out.println(boundary.get());
+
+                    final AtomicLong repeated = new AtomicLong(4L);
+                    System.out.println(repeated.getAndIncrement());
+                    System.out.println(repeated.getAndIncrement());
+                    System.out.println(repeated.getAndDecrement());
+                    System.out.println(repeated.get());
+
+                    try {
+                        final AtomicLong missing = null;
+                        System.out.println(missing.getAndIncrement());
+                    } catch (final NullPointerException exception) {
+                        System.out.println("direct-null");
+                    }
+                    try {
+                        System.out.println(caller(null));
+                    } catch (final NullPointerException exception) {
+                        System.out.println("caller-null:" + completed);
+                    }
+                    System.out.println(caller(repeated) + ":" + completed);
+                    try {
+                        System.out.println(withCleanup(null));
+                    } catch (final NullPointerException exception) {
+                        System.out.println("finally-null:" + cleanups);
+                    }
+                    System.out.println(withCleanup(repeated) + ":" + cleanups);
+                }
+            }
+            """);
+
+        final String expected = runJvm(project, "com.acme.Main");
+        assertThat(expected).isEqualTo("""
+            9223372036854775807
+            -9223372036854775808
+            -9223372036854775808
+            9223372036854775807
+            -9223372036854775808
+            9223372036854775807
+            9223372036854775807
+            -9223372036854775808
+            4
+            5
+            6
+            5
+            direct-null
+            caller-null:0
+            5:1
+            finally-null:1
+            6:2
+            """);
+        final Map<String, String> stress = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        final CliRun build = run(tempDir, "build", project.toString());
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(
+            project,
+            List.of(project.resolve(".javan/bin/atomic-long-old-value-increment-decrement").toString()),
+            defaultProcessTimeout(),
+            stress
+        );
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stderr()).isEmpty();
+        assertThat(result.stdout()).isEqualTo(expected);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.exitCode()).as(release.stderr()).isZero();
+        final ProcessResult releaseResult = process(
+            project,
+            List.of(project.resolve(".javan/bin/atomic-long-old-value-increment-decrement").toString()),
+            defaultProcessTimeout(),
+            stress
+        );
+        assertThat(releaseResult.exitCode()).as(releaseResult.stderr()).isZero();
+        assertThat(releaseResult.stderr()).isEmpty();
+        assertThat(releaseResult.stdout()).isEqualTo(expected);
+    }
+
+    @Test
     void atomicLongAdditionMatchesJvmAtLongBoundaries() throws Exception {
         final Path project = project("atomic-long-add");
         writeJava(project, "com.acme.Main", """

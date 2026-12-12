@@ -11715,6 +11715,49 @@ final class BytecodeToIRTest {
     }
 
     @Test
+    void lowersAtomicLongOldValueIncrementAndDecrementToSharedAddRuntime() {
+        final IrFunction increment = lowerMain(method(
+            0x0008,
+            "main",
+            "(Ljava/util/concurrent/atomic/AtomicLong;)J",
+            2,
+            1,
+            plain(0, 42, "aload_0"),
+            invokeVirtual(1, new MethodRef("java/util/concurrent/atomic/AtomicLong", "getAndIncrement", "()J")),
+            plain(2, 173, "lreturn")
+        ));
+        final IrFunction decrement = lowerMain(method(
+            0x0008,
+            "main",
+            "(Ljava/util/concurrent/atomic/AtomicLong;)J",
+            2,
+            1,
+            plain(0, 42, "aload_0"),
+            invokeVirtual(1, new MethodRef("java/util/concurrent/atomic/AtomicLong", "getAndDecrement", "()J")),
+            plain(2, 173, "lreturn")
+        ));
+
+        assertThat(increment.instructions()).anySatisfy(instruction ->
+            assertThat(instruction.expression()).hasValueSatisfying(expression -> {
+                assertThat(expression.value()).isEqualTo("javan_atomic_long_add_java");
+                assertThat(expression.arguments()).containsExactly(
+                    IrExpression.objectLocal("arg0"),
+                    IrExpression.longLiteral(1L),
+                    IrExpression.intLiteral(1)
+                );
+            }));
+        assertThat(decrement.instructions()).anySatisfy(instruction ->
+            assertThat(instruction.expression()).hasValueSatisfying(expression -> {
+                assertThat(expression.value()).isEqualTo("javan_atomic_long_add_java");
+                assertThat(expression.arguments()).containsExactly(
+                    IrExpression.objectLocal("arg0"),
+                    IrExpression.longLiteral(-1L),
+                    IrExpression.intLiteral(1)
+                );
+            }));
+    }
+
+    @Test
     void lowersSecureRandomDefaultConstructionToRuntimeObject() {
         final IrFunction function = lowerMain(method(
             0x0008,

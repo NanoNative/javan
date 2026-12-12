@@ -3250,6 +3250,29 @@ final class JdkCallSupportTest {
     }
 
     @Test
+    void atomicLongOldValueIncrementAndDecrementAreSupportedAdditions() {
+        final javan.classfile.MethodRef increment = new javan.classfile.MethodRef(
+            "java/util/concurrent/atomic/AtomicLong",
+            "getAndIncrement",
+            "()J"
+        );
+        final javan.classfile.MethodRef decrement = new javan.classfile.MethodRef(
+            "java/util/concurrent/atomic/AtomicLong",
+            "getAndDecrement",
+            "()J"
+        );
+
+        assertThat(JdkCallSupport.isSupported(increment)).isTrue();
+        assertThat(JdkCallSupport.isSupported(decrement)).isTrue();
+        assertThat(JdkCallSupport.isAtomicLongAdd(increment)).isTrue();
+        assertThat(JdkCallSupport.isAtomicLongAdd(decrement)).isTrue();
+        assertThat(JdkCallSupport.transportedPlatformThrowableTypes(increment))
+            .containsExactly("java/lang/NullPointerException");
+        assertThat(JdkCallSupport.transportedPlatformThrowableTypes(decrement))
+            .containsExactly("java/lang/NullPointerException");
+    }
+
+    @Test
     void normalizesInheritedScheduledThreadPoolExecutorCallFromApplicationSubclass() {
         final ClassFile scheduler = new ClassFile(
             69,

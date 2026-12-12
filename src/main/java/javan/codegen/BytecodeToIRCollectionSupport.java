@@ -735,10 +735,12 @@ final class BytecodeToIRCollectionSupport {
             return false;
         }
         if (JdkCallSupport.isAtomicLongAdd(methodRef)) {
-            final IrExpression argument = popLong(classFile, method, stack);
+            final IrExpression argument = "()J".equals(methodRef.descriptor())
+                ? IrExpression.longLiteral("getAndIncrement".equals(methodRef.name()) ? 1L : -1L)
+                : popLong(classFile, method, stack);
             final IrExpression receiver = popObject(classFile, method, stack);
             pushLongCall(instructions, stack, localDeclarations, "javan_atomic_long_add_java",
-                List.of(receiver, argument, IrExpression.intLiteral("getAndAdd".equals(methodRef.name()) ? 1 : 0)));
+                List.of(receiver, argument, IrExpression.intLiteral(methodRef.name().startsWith("getAnd") ? 1 : 0)));
             return true;
         }
         if ("get".equals(methodRef.name()) && "()J".equals(methodRef.descriptor())) {

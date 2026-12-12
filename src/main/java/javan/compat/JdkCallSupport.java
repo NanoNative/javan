@@ -335,6 +335,8 @@ public final class JdkCallSupport {
         runtime("AtomicLong.<init>", "java/util/concurrent/atomic/AtomicLong", "<init>", "()V", "(J)V"),
         runtime("AtomicLong.get", "java/util/concurrent/atomic/AtomicLong", "get", "()J"),
         runtime("AtomicLong.set", "java/util/concurrent/atomic/AtomicLong", "set", "(J)V"),
+        runtime("AtomicLong.getAndIncrement", "java/util/concurrent/atomic/AtomicLong", "getAndIncrement", "()J"),
+        runtime("AtomicLong.getAndDecrement", "java/util/concurrent/atomic/AtomicLong", "getAndDecrement", "()J"),
         runtime("AtomicLong.incrementAndGet", "java/util/concurrent/atomic/AtomicLong", "incrementAndGet", "()J"),
         runtime("AtomicLong.decrementAndGet", "java/util/concurrent/atomic/AtomicLong", "decrementAndGet", "()J"),
         runtime("AtomicLong.addAndGet", "java/util/concurrent/atomic/AtomicLong", "addAndGet", "(J)J"),
@@ -2441,8 +2443,11 @@ public final class JdkCallSupport {
      */
     public static boolean isAtomicLongAdd(final MethodRef methodRef) {
         return "java/util/concurrent/atomic/AtomicLong".equals(methodRef.owner())
-            && ("addAndGet".equals(methodRef.name()) || "getAndAdd".equals(methodRef.name()))
-            && "(J)J".equals(methodRef.descriptor()) && isSupported(methodRef);
+            && (("(J)J".equals(methodRef.descriptor())
+                && ("addAndGet".equals(methodRef.name()) || "getAndAdd".equals(methodRef.name())))
+                || ("()J".equals(methodRef.descriptor())
+                    && ("getAndIncrement".equals(methodRef.name()) || "getAndDecrement".equals(methodRef.name()))))
+            && isSupported(methodRef);
     }
 
     /**

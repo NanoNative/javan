@@ -58,12 +58,12 @@ Current support ledger for the active JDK 25 evidence set:
 | unaccounted rows | 2 |
 | exact supported JDK callable classes | 163 |
 | exact supported JDK constructors | 175 |
-| exact supported JDK methods | 875 |
-| exact supported JDK callables | 1050 / 234844 (0.4%) |
-| exact explicit rejected JDK callables | 142031 |
+| exact supported JDK methods | 877 |
+| exact supported JDK callables | 1052 / 234844 (0.4%) |
+| exact explicit rejected JDK callables | 142029 |
 | exact done JDK callables | 143081 / 234844 (60.9%) |
 | exact unknown JDK callables | 91763 |
-| exact supported JDK callables left | 233794 |
+| exact supported JDK callables left | 233792 |
 | flow-qualified reachable current-thread lifecycle rejects | 0 |
 | flow-qualified unreachable current-thread lifecycle rejects | 0 |
 | flow-qualified reachable thread-builder receiver-shape rejects | 0 |
