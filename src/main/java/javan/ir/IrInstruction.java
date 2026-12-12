@@ -497,6 +497,26 @@ public record IrInstruction(
     }
 
     /**
+     * Creates a pending-aware int-array assignment instruction.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param expression assigned value
+     * @return IR instruction
+     */
+    public static IrInstruction assignPendingArrayInt(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression expression
+    ) {
+        return new IrInstruction(
+            Op.ASSIGN_ARRAY_INT,
+            Optional.empty(),
+            Optional.of(IrExpression.pendingIntArrayAssignment(array, index, expression))
+        );
+    }
+
+    /**
      * Creates a long-array assignment instruction.
      *
      * @param array array expression
@@ -509,6 +529,26 @@ public record IrInstruction(
             Op.ASSIGN_ARRAY_LONG,
             Optional.empty(),
             Optional.of(IrExpression.longArrayAssignment(array, index, expression))
+        );
+    }
+
+    /**
+     * Creates a pending-aware long-array assignment instruction.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param expression assigned value
+     * @return IR instruction
+     */
+    public static IrInstruction assignPendingArrayLong(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression expression
+    ) {
+        return new IrInstruction(
+            Op.ASSIGN_ARRAY_LONG,
+            Optional.empty(),
+            Optional.of(IrExpression.pendingLongArrayAssignment(array, index, expression))
         );
     }
 

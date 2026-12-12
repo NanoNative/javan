@@ -557,19 +557,22 @@ behavior. Byte and short loads sign-extend, char loads remain unsigned, and bool
 normalize to zero or one. Floating-point loads preserve their exact binary representation,
 including signed zero, NaN payloads and infinities.
 Successful values, including zero, are loaded eagerly before later local assignments. Other
-primitive array operations retain their existing runtime-helper boundary.
+primitive array operations retain their existing runtime-helper boundary. Int and long array
+stores evaluate the receiver, index and value exactly once before checking the store. Value
+failures therefore precede null or bounds failures, null precedes bounds, and a failed store does
+not modify the array.
 Reference array stores check a null receiver and bounds before component compatibility. For array
 components and values represented by the canonical runtime class metadata, incompatible stores
 transport `ArrayStoreException` through supported handler shapes. Null values, exact component
 types, retained application subtypes and interfaces, compatible nested arrays, and `Object[]`
 stores remain accepted. Opaque platform or legacy component and value types without canonical
 metadata retain the previous unchecked boundary to avoid rejecting valid stores.
-Supported javac catch-all `finally` handlers may directly protect these checked reference stores,
+Supported javac catch-all `finally` handlers may directly protect these checked reference, int and long stores,
 typed object and primitive element reads, array length reads, and
 modeled throwing checkcasts to String, boxed primitive wrappers, built-in arrays, `Number` or
 `Number[]`. Cleanup runs exactly once
 before a successful return or before the original pending exception continues to a typed caller or
-the native boundary. Primitive array stores retain their existing handler boundary.
+the native boundary. Other primitive array stores retain their existing handler boundary.
 `System.arraycopy` checks null operands, tracked array operands, primitive/reference compatibility
 and primitive component identity before checking ranges. Reference copies use the same modeled
 component compatibility as array stores, stop at the first incompatible value, preserve the valid

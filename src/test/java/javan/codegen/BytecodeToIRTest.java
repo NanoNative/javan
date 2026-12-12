@@ -5070,7 +5070,21 @@ final class BytecodeToIRTest {
         assertThat(function.locals()).containsExactly(new IrLocal(IrType.OBJECT, "object0"));
         assertThat(function.instructions()).containsExactly(
             IrInstruction.assignObject("object0", IrExpression.intArrayAllocation(IrExpression.intLiteral(3))),
-            IrInstruction.assignArrayInt(IrExpression.objectLocal("object0"), IrExpression.intLiteral(0), IrExpression.intLiteral(5)),
+            IrInstruction.assignPendingArrayInt(
+                IrExpression.objectLocal("object0"),
+                IrExpression.intLiteral(0),
+                IrExpression.intLiteral(5)
+            ),
+            IrInstruction.branchIf(
+                "label_pending_continue_5",
+                IrExpression.intComparison(
+                    "==",
+                    IrExpression.intCall("javan_pending_has", List.of()),
+                    IrExpression.intLiteral(0)
+                )
+            ),
+            IrInstruction.propagatePending(),
+            IrInstruction.label("label_pending_continue_5"),
             IrInstruction.branchIf(
                 "label_array_length_non_null_6",
                 IrExpression.objectComparison(

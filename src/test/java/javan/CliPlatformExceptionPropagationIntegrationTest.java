@@ -1676,6 +1676,287 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void intAndLongArrayStoresPreserveOrderAndTransportFailures() throws Exception {
+        final Path project = project("int-long-array-store-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int sequence;
+                private static int completed;
+                private static int cleanups;
+                private static int[] currentInts;
+                private static long[] currentLongs;
+
+                private Main() {
+                }
+
+                private static int[] orderedInts(final int[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static long[] orderedLongs(final long[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static int orderedIndex(final int index) {
+                    sequence = sequence * 10 + 2;
+                    return index;
+                }
+
+                private static int orderedIntValue(final int value) {
+                    sequence = sequence * 10 + 3;
+                    return value;
+                }
+
+                private static long orderedLongValue(final long value) {
+                    sequence = sequence * 10 + 3;
+                    return value;
+                }
+
+                private static int failingIntValue() {
+                    sequence = sequence * 10 + 3;
+                    throw new IllegalStateException("int-rhs");
+                }
+
+                private static long failingLongValue() {
+                    sequence = sequence * 10 + 3;
+                    throw new IllegalStateException("long-rhs");
+                }
+
+                private static int replaceIntsAndReturnIndex() {
+                    currentInts = new int[] {90};
+                    return 0;
+                }
+
+                private static long replaceLongsAndReturnValue() {
+                    currentLongs = new long[] {91L};
+                    return 43L;
+                }
+
+                private static int storeIntoEvaluatedIntReceiver() {
+                    final int[] original = {1};
+                    currentInts = original;
+                    currentInts[replaceIntsAndReturnIndex()] = 42;
+                    return original[0] * 100 + currentInts[0];
+                }
+
+                private static long storeIntoEvaluatedLongReceiver() {
+                    final long[] original = {2L};
+                    currentLongs = original;
+                    currentLongs[0] = replaceLongsAndReturnValue();
+                    return original[0] * 100 + currentLongs[0];
+                }
+
+                private static void orderedIntStore(final int[] values, final int index, final int value) {
+                    orderedInts(values)[orderedIndex(index)] = orderedIntValue(value);
+                    sequence = sequence * 10 + 4;
+                    completed++;
+                }
+
+                private static void orderedLongStore(final long[] values, final int index, final long value) {
+                    orderedLongs(values)[orderedIndex(index)] = orderedLongValue(value);
+                    sequence = sequence * 10 + 4;
+                    completed++;
+                }
+
+                private static void intRhsFailure(final int[] values, final int index) {
+                    orderedInts(values)[orderedIndex(index)] = failingIntValue();
+                }
+
+                private static void longRhsFailure(final long[] values, final int index) {
+                    orderedLongs(values)[orderedIndex(index)] = failingLongValue();
+                }
+
+                private static int directIntCatch(final int[] values, final int index, final int value) {
+                    try {
+                        values[index] = value;
+                        return value;
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -1;
+                    }
+                }
+
+                private static void intFinally(final int[] values, final int index, final int value) {
+                    try {
+                        values[index] = value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static void longFinally(final long[] values, final int index, final long value) {
+                    try {
+                        values[index] = value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final int[] ints = {7, 8};
+                    final long[] longs = {11L, 12L};
+
+                    sequence = 0;
+                    orderedIntStore(ints, 1, Integer.MIN_VALUE);
+                    System.out.println(sequence);
+                    System.out.println(ints[1]);
+                    System.out.println(completed);
+
+                    sequence = 0;
+                    try {
+                        orderedIntStore(null, -1, 37);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("int-null:" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        orderedLongStore(longs, 2, Long.MAX_VALUE);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("long-bounds:" + sequence);
+                    }
+
+                    sequence = 0;
+                    try {
+                        intRhsFailure(null, -1);
+                    } catch (final IllegalStateException expected) {
+                        System.out.println(expected.getMessage() + ":" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        longRhsFailure(longs, 2);
+                    } catch (final IllegalStateException expected) {
+                        System.out.println(expected.getMessage() + ":" + sequence);
+                    }
+                    System.out.println(ints[0] + ":" + ints[1]);
+                    System.out.println(longs[0] + ":" + longs[1]);
+                    System.out.println(directIntCatch(ints, 2, 99) + ":" + ints[0]);
+
+                    try {
+                        intFinally(null, -1, 41);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("int-cleanup");
+                    }
+                    longFinally(longs, 0, Long.MIN_VALUE);
+                    System.out.println(longs[0] + ":" + cleanups);
+
+                    sequence = 0;
+                    orderedLongStore(longs, 1, Long.MAX_VALUE);
+                    System.out.println(sequence);
+                    System.out.println(longs[1]);
+                    System.out.println(completed);
+                    intFinally(ints, 0, Integer.MAX_VALUE);
+                    System.out.println(ints[0] + ":" + cleanups);
+                    System.out.println(storeIntoEvaluatedIntReceiver());
+                    System.out.println(storeIntoEvaluatedLongReceiver());
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> environment = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, environment)).isEqualTo(jvmOutput).isEqualTo("""
+            1234
+            -2147483648
+            1
+            int-null:123
+            long-bounds:123
+            int-rhs:123
+            long-rhs:123
+            7:-2147483648
+            11:12
+            -1:7
+            int-cleanup
+            -9223372036854775808:2
+            1234
+            9223372036854775807
+            2
+            2147483647:3
+            4290
+            4391
+            """);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.stderr()).isEmpty();
+        assertThat(release.exitCode()).isZero();
+        final ProcessResult releaseRun = process(
+            project,
+            List.of(project.resolve(".javan/bin/int-long-array-store-transport").toString()),
+            defaultProcessTimeout(),
+            environment
+        );
+        assertThat(releaseRun.stderr()).isEmpty();
+        assertThat(releaseRun.exitCode()).isZero();
+        assertThat(releaseRun.stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
+    void uncaughtIntAndLongArrayStoreStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("int-long-array-store-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static void intStore(final int[] values, final int index, final int value) {
+                    values[index] = value;
+                }
+
+                private static void longStore(final long[] values, final int index, final long value) {
+                    values[index] = value;
+                }
+
+                private static void boundsCaller() {
+                    intStore(new int[1], 1, 37);
+                    System.out.println("effect");
+                }
+
+                private static void nullCaller() {
+                    longStore(null, -1, 41L);
+                    System.out.println("effect");
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    if (args.length == 0) {
+                        boundsCaller();
+                    } else {
+                        nullCaller();
+                    }
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult bounds = nativeRun(project);
+        assertThat(bounds.exitCode()).isNotZero();
+        assertThat(bounds.stdout()).isEqualTo("before\n");
+        assertThat(bounds.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "values[index] = value;"
+        );
+
+        final ProcessResult nullResult = process(
+            project,
+            List.of(project.resolve(".javan/bin/int-long-array-store-uncaught").toString(), "null")
+        );
+        assertThat(nullResult.exitCode()).isNotZero();
+        assertThat(nullResult.stdout()).isEqualTo("before\n");
+        assertThat(nullResult.stderr()).contains(
+            "java/lang/NullPointerException",
+            "values[index] = value;"
+        );
+    }
+
+    @Test
     void arrayLengthPreservesValuesAndTransportsNullFailures() throws Exception {
         final Path project = project("array-length-transport");
         writeJava(project, "com.acme.Main", """

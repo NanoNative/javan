@@ -1133,6 +1133,13 @@ public final class BytecodeToIR {
                     }
                 }
             }
+            if (instruction.opcode() == 79 || instruction.opcode() == 80) {
+                for (final String type : BytecodeSupport.intLongArrayStoreThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.methodRef().isPresent()) {
                 for (final String throwableType : JdkCallSupport.transportedPlatformThrowableTypes(
                     instruction.methodRef().orElseThrow()
@@ -1815,6 +1822,9 @@ public final class BytecodeToIR {
         }
         if (bytecodeInstruction.opcode() == 83) {
             possibleTypes.addAll(BytecodeSupport.objectArrayStoreThrowableTypes());
+        }
+        if (bytecodeInstruction.opcode() == 79 || bytecodeInstruction.opcode() == 80) {
+            possibleTypes.addAll(BytecodeSupport.intLongArrayStoreThrowableTypes());
         }
         if (bytecodeInstruction.methodRef().isPresent()) {
             final MethodRef reference = bytecodeInstruction.methodRef().orElseThrow();
@@ -3754,7 +3764,7 @@ public final class BytecodeToIR {
         final IrExpression value = popInt(classFile, method, stack);
         final IrExpression index = popInt(classFile, method, stack);
         final IrExpression array = popObject(classFile, method, stack);
-        instructions.add(IrInstruction.assignArrayInt(array, index, value));
+        instructions.add(IrInstruction.assignPendingArrayInt(array, index, value));
     }
 
     static void storeLongArray(
@@ -3766,7 +3776,7 @@ public final class BytecodeToIR {
         final IrExpression value = popLong(classFile, method, stack);
         final IrExpression index = popInt(classFile, method, stack);
         final IrExpression array = popObject(classFile, method, stack);
-        instructions.add(IrInstruction.assignArrayLong(array, index, value));
+        instructions.add(IrInstruction.assignPendingArrayLong(array, index, value));
     }
 
     static void storeFloatArray(

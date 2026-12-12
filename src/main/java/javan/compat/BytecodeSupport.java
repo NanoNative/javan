@@ -179,6 +179,15 @@ public final class BytecodeSupport {
     }
 
     /**
+     * Returns the platform exceptions that int and long array stores can transport.
+     *
+     * @return ordered throwable internal names for {@code iastore} and {@code lastore}
+     */
+    public static List<String> intLongArrayStoreThrowableTypes() {
+        return intArrayLoadThrowableTypes();
+    }
+
+    /**
      * Checks a multidimensional array operand against its JVM array descriptor.
      *
      * @param descriptor JVM array descriptor

@@ -5164,8 +5164,14 @@ public final class CCodegen {
                 break;
             }
             case ASSIGN_ARRAY_INT: {
-                final java.util.List<javan.ir.IrExpression> arguments = instruction.expression().orElseThrow().arguments();
-                emitArraySet(c, "javan_int_array_set", arguments, objectResultSymbols, nativeWrapperSymbols);
+                final javan.ir.IrExpression store = instruction.expression().orElseThrow();
+                emitArraySet(
+                    c,
+                    "pending".equals(store.value()) ? "javan_int_array_set_pending" : "javan_int_array_set",
+                    store.arguments(),
+                    objectResultSymbols,
+                    nativeWrapperSymbols
+                );
                 break;
             }
             case ASSIGN_ARRAY_BYTE:
@@ -5177,9 +5183,17 @@ public final class CCodegen {
             case ASSIGN_ARRAY_CHAR:
                 emitArraySet(c, "javan_char_array_set", instruction.expression().orElseThrow().arguments(), objectResultSymbols, nativeWrapperSymbols);
                 break;
-            case ASSIGN_ARRAY_LONG:
-                emitArraySet(c, "javan_long_array_set", instruction.expression().orElseThrow().arguments(), objectResultSymbols, nativeWrapperSymbols);
+            case ASSIGN_ARRAY_LONG: {
+                final javan.ir.IrExpression store = instruction.expression().orElseThrow();
+                emitArraySet(
+                    c,
+                    "pending".equals(store.value()) ? "javan_long_array_set_pending" : "javan_long_array_set",
+                    store.arguments(),
+                    objectResultSymbols,
+                    nativeWrapperSymbols
+                );
                 break;
+            }
             case ASSIGN_ARRAY_FLOAT:
                 emitArraySet(c, "javan_float_array_set", instruction.expression().orElseThrow().arguments(), objectResultSymbols, nativeWrapperSymbols);
                 break;
