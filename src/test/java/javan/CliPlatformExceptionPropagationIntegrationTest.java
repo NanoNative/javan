@@ -5765,6 +5765,99 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void safeLiteralIntegerDivisorsUseDirectArithmetic() throws Exception {
+        final Path project = project("safe-literal-integer-divisors");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+
+                private Main() {
+                }
+
+                private static int leftInt(final int value) {
+                    effects++;
+                    return value;
+                }
+
+                private static long leftLong(final long value) {
+                    effects++;
+                    return value;
+                }
+
+                public static void main(final String[] args) {
+                    final int intDivision = leftInt(-37) / 7;
+                    final int intRemainder = leftInt(-37) % 9;
+                    final long longDivision = leftLong(-37L) / 11L;
+                    final long longRemainder = leftLong(-37L) % 13L;
+                    System.out.println(intDivision + ":" + intRemainder + ":"
+                        + longDivision + ":" + longRemainder + ":" + effects);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> stress = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, stress)).isEqualTo(jvmOutput).isEqualTo("-5:-1:-3:-11:4\n");
+        assertThat(generatedProgramSource(project)).doesNotContain(
+            "javan_int_divide_pending(",
+            "javan_int_remainder_pending(",
+            "javan_long_divide_pending(",
+            "javan_long_remainder_pending("
+        );
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.exitCode()).as(release.stderr()).isZero();
+        final ProcessResult releaseResult = process(
+            project,
+            List.of(project.resolve(".javan/bin/safe-literal-integer-divisors").toString()),
+            defaultProcessTimeout(),
+            stress
+        );
+        assertThat(releaseResult.exitCode()).isZero();
+        assertThat(releaseResult.stderr()).isEmpty();
+        assertThat(releaseResult.stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
+    void safeLiteralIntegerDivisionPreservesLeftOperandFailure() throws Exception {
+        final Path project = project("safe-literal-integer-divisor-left-failure");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static int left() {
+                    throw new IllegalStateException("left");
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    final int ignored = left() / 7;
+                    System.out.println(ignored);
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains(
+            "java/lang/IllegalStateException",
+            "left"
+        );
+        assertThat(generatedProgramSource(project)).doesNotContain("javan_int_divide_pending(");
+    }
+
+    @Test
     void uncaughtIntegerDivisionStopsCallerBeforeSideEffects() throws Exception {
         final Path project = project("integer-division-uncaught");
         writeJava(project, "com.acme.Main", """

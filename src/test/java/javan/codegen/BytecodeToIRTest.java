@@ -6168,6 +6168,53 @@ final class BytecodeToIRTest {
     }
 
     @Test
+    void keepsZeroAndMinusOneLiteralDivisorsChecked() {
+        final IrFunction zero = lowerMain(method(
+            0x0008,
+            "main",
+            "(I)I",
+            1,
+            2,
+            plain(0, 26, "iload_0"),
+            plain(1, 3, "iconst_0"),
+            plain(2, 108, "idiv"),
+            plain(3, 172, "ireturn")
+        ));
+        final IrFunction minusOne = lowerMain(method(
+            0x0008,
+            "main",
+            "(I)I",
+            1,
+            2,
+            plain(0, 26, "iload_0"),
+            plain(1, 2, "iconst_m1"),
+            plain(2, 112, "irem"),
+            plain(3, 172, "ireturn")
+        ));
+        final IrFunction longZero = lowerMain(method(
+            0x0008,
+            "main",
+            "(J)J",
+            2,
+            4,
+            plain(0, 30, "lload_0"),
+            plain(1, 9, "lconst_0"),
+            plain(2, 109, "ldiv"),
+            plain(3, 173, "lreturn")
+        ));
+
+        assertThat(zero.instructions()).anySatisfy(instruction ->
+            assertThat(instruction.expression()).hasValueSatisfying(expression ->
+                assertThat(expression.value()).isEqualTo("javan_int_divide_pending")));
+        assertThat(minusOne.instructions()).anySatisfy(instruction ->
+            assertThat(instruction.expression()).hasValueSatisfying(expression ->
+                assertThat(expression.value()).isEqualTo("javan_int_remainder_pending")));
+        assertThat(longZero.instructions()).anySatisfy(instruction ->
+            assertThat(instruction.expression()).hasValueSatisfying(expression ->
+                assertThat(expression.value()).isEqualTo("javan_long_divide_pending")));
+    }
+
+    @Test
     void lowersIntRemainderThroughCheckedRuntimeOperation() {
         final IrFunction function = lowerMain(method(
             0x0008,

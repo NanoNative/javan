@@ -748,6 +748,10 @@ public final class BytecodeToIR {
         result.put("javan_map_initialize_capacity_java", List.of("java/lang/IllegalArgumentException"));
         result.put("javan_map_initialize_capacity_with_load_factor", List.of("java/lang/IllegalArgumentException"));
         result.put("javan_map_initialize_capacity_with_load_factor_and_concurrency", List.of("java/lang/IllegalArgumentException"));
+        result.put("javan_int_divide_pending", BytecodeSupport.signedIntegerDivisionThrowableTypes());
+        result.put("javan_int_remainder_pending", BytecodeSupport.signedIntegerDivisionThrowableTypes());
+        result.put("javan_long_divide_pending", BytecodeSupport.signedIntegerDivisionThrowableTypes());
+        result.put("javan_long_remainder_pending", BytecodeSupport.signedIntegerDivisionThrowableTypes());
         result.put("javan_list_contains_java", JdkCallSupport.transportedPlatformThrowableTypes(new MethodRef(
             "java/util/Collection", "contains", "(Ljava/lang/Object;)Z"
         )));
@@ -1832,9 +1836,6 @@ public final class BytecodeToIR {
         }
         if (BytecodeSupport.isTypedPrimitiveArrayStore(bytecodeInstruction.opcode())) {
             possibleTypes.addAll(BytecodeSupport.primitiveArrayStoreThrowableTypes());
-        }
-        if (BytecodeSupport.isSignedIntegerDivisionOrRemainder(bytecodeInstruction.opcode())) {
-            possibleTypes.addAll(BytecodeSupport.signedIntegerDivisionThrowableTypes());
         }
         if (bytecodeInstruction.methodRef().isPresent()) {
             final MethodRef reference = bytecodeInstruction.methodRef().orElseThrow();
@@ -3076,16 +3077,30 @@ public final class BytecodeToIR {
         );
         final String symbol = "javan_" + (wide ? "long" : "int")
             + (remainder ? "_remainder_pending" : "_divide_pending");
+        final boolean safeLiteral;
+        if (wide && right.kind() == IrExpression.Kind.LONG_LITERAL) {
+            final long divisor = Long.parseLong(right.value());
+            safeLiteral = divisor != 0L && divisor != -1L;
+        } else if (!wide && right.kind() == IrExpression.Kind.INT_LITERAL) {
+            final int divisor = Integer.parseInt(right.value());
+            safeLiteral = divisor != 0 && divisor != -1;
+        } else {
+            safeLiteral = false;
+        }
         if (wide) {
             instructions.add(IrInstruction.assignLong(
                 resultName,
-                IrExpression.longCall(symbol, List.of(left, right))
+                safeLiteral
+                    ? IrExpression.longBinary(remainder ? "%" : "/", left, right)
+                    : IrExpression.longCall(symbol, List.of(left, right))
             ));
             stack.add(StackValue.longExpression(IrExpression.longLocal(resultName)));
         } else {
             instructions.add(IrInstruction.assignInt(
                 resultName,
-                IrExpression.intCall(symbol, List.of(left, right))
+                safeLiteral
+                    ? IrExpression.intBinary(remainder ? "%" : "/", left, right)
+                    : IrExpression.intCall(symbol, List.of(left, right))
             ));
             stack.add(StackValue.intExpression(IrExpression.intLocal(resultName)));
         }
