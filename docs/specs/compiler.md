@@ -286,8 +286,10 @@ analysis discards earlier keys when a later assignment has the same proven liter
 indices retain all possible keys. Unrelated static and instance field reads, array-length reads
 and discarded call results preserve the fact. An unchanged array also retains its fact across supported branches
 and loop joins. A single conditional assignment at one proven literal index retains the unchanged
-and replacement keys only when every possible live key is an exact canonical generated record
-over primitive and String components. The fact is discarded when the array escapes,
+and replacement keys only when both keys at that changed index are exact canonical generated records
+over primitive and String components. An unchanged key at another index may also be an exact String
+literal loaded directly from the class file; generic or merged platform provenance does not qualify.
+The fact is discarded when the array escapes,
 different array states meet, or an unsupported stack operation occurs.
 Other entry arrays can use callbacks already retained by another proven call.
 Inherited platform key methods, application-defined map

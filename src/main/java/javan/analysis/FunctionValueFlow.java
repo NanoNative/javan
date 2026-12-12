@@ -37,12 +37,14 @@ public final class FunctionValueFlow {
     private static final int FRESH_EMPTY_SET = 256;
     private static final int ENTRY_VALUE = 512;
     private static final int INLINE_ENTRY_ARRAY = 1024;
+    private static final int STRING_LITERAL = 2048;
     private static final int COLLECTION_MUST_FACTS = REMOVAL_REJECTING | ALWAYS_EMPTY | LIST_ADDITION_NO_EQUALITY
-        | FRESH_EMPTY_SET | ENTRY_VALUE | INLINE_ENTRY_ARRAY;
+        | FRESH_EMPTY_SET | ENTRY_VALUE | INLINE_ENTRY_ARRAY | STRING_LITERAL;
     private static final Fact NONE_FACT = new Fact(0, List.of(), false);
     private static final Fact MATERIALIZED_FACT = new Fact(MATERIALIZED, List.of(), false);
     private static final Fact UNSAFE_FACT = new Fact(UNSAFE, List.of(), true);
     private static final Fact PLATFORM_FACT = new Fact(PLATFORM, List.of(), false);
+    private static final Fact STRING_LITERAL_FACT = new Fact(PLATFORM | STRING_LITERAL, List.of(), false);
     private static final int ACC_FINAL = 0x0010;
     private static final int ACC_PRIVATE = 0x0002;
     private static final String FUNCTION_DESCRIPTOR = "Ljava/util/function/Function;";
@@ -777,9 +779,12 @@ public final class FunctionValueFlow {
                 return next(index, bytecode);
             }
             if (opcode >= 1 && opcode <= 20) {
-                final boolean platformValue = callbackKind == CallbackKind.OBJECT_USE
-                    && (opcode == 1 || instruction.stringValue().isPresent());
-                state.stack().add(new Slot(platformValue ? Fact.platform() : Fact.unsafe(), opcode == 9 || opcode == 10 || opcode == 14
+                final Fact constant = callbackKind != CallbackKind.OBJECT_USE
+                    ? Fact.unsafe()
+                    : instruction.stringValue().isPresent()
+                    ? Fact.stringLiteral()
+                    : opcode == 1 ? Fact.platform() : Fact.unsafe();
+                state.stack().add(new Slot(constant, opcode == 9 || opcode == 10 || opcode == 14
                     || opcode == 15 || opcode == 20 ? 2 : 1,
                     callbackKind == CallbackKind.OBJECT_USE ? inlineArrayLength(instruction) : -1));
                 return next(index, bytecode);
@@ -2227,6 +2232,10 @@ public final class FunctionValueFlow {
             return PLATFORM_FACT;
         }
 
+        private static Fact stringLiteral() {
+            return STRING_LITERAL_FACT;
+        }
+
         private static Fact concrete(final String type) {
             return new Fact(CONCRETE, List.of(type), false);
         }
@@ -2339,6 +2348,10 @@ public final class FunctionValueFlow {
                         previousKey = previousKey.elements;
                     }
                     if (previousKey != null) {
+                        if (!changedKey.isSafeConditionalRecordKey(classes)
+                            || !previousKey.isSafeConditionalRecordKey(classes)) {
+                            return null;
+                        }
                         final Fact mergedKey = changedKey.mergeValue(previousKey);
                         final Fact candidate;
                         if (mergedKey == changedKey) {
@@ -2397,6 +2410,13 @@ public final class FunctionValueFlow {
         }
 
         private boolean isSafeConditionalEntryKey(final Map<String, ClassFile> classes) {
+            if (!unknown && kinds == (PLATFORM | STRING_LITERAL) && types.isEmpty()) {
+                return true;
+            }
+            return isSafeConditionalRecordKey(classes);
+        }
+
+        private boolean isSafeConditionalRecordKey(final Map<String, ClassFile> classes) {
             if (unknown || kinds != CONCRETE || types.isEmpty()) {
                 return false;
             }
