@@ -184,7 +184,7 @@ public final class BytecodeSupport {
      * @return ordered throwable internal names for {@code iastore} and {@code lastore}
      */
     public static List<String> intLongArrayStoreThrowableTypes() {
-        return intArrayLoadThrowableTypes();
+        return primitiveArrayStoreThrowableTypes();
     }
 
     /**
@@ -193,7 +193,26 @@ public final class BytecodeSupport {
      * @return ordered throwable internal names for {@code fastore} and {@code dastore}
      */
     public static List<String> floatingArrayStoreThrowableTypes() {
-        return intLongArrayStoreThrowableTypes();
+        return primitiveArrayStoreThrowableTypes();
+    }
+
+    /**
+     * Returns the platform exceptions that primitive array stores can transport.
+     *
+     * @return ordered throwable internal names for primitive array stores
+     */
+    public static List<String> primitiveArrayStoreThrowableTypes() {
+        return intArrayLoadThrowableTypes();
+    }
+
+    /**
+     * Checks whether a bytecode is a primitive array store with typed failure transport.
+     *
+     * @param opcode JVM opcode
+     * @return whether the opcode stores a primitive array element through pending exception state
+     */
+    public static boolean isTypedPrimitiveArrayStore(final int opcode) {
+        return (opcode >= 79 && opcode <= 82) || (opcode >= 84 && opcode <= 86);
     }
 
     /**

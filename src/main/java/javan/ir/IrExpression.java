@@ -862,6 +862,22 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
     }
 
     /**
+     * Creates a byte-backed array store that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param value value expression
+     * @return pending-aware store expression
+     */
+    public static IrExpression pendingByteArrayAssignment(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression value
+    ) {
+        return new IrExpression(Kind.ARRAY_ASSIGN_BYTE, IrType.VOID, "pending", List.of(array, index, value));
+    }
+
+    /**
      * Creates a short-array store expression.
      *
      * @param array array expression
@@ -874,6 +890,22 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
     }
 
     /**
+     * Creates a short-array store that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param value value expression
+     * @return pending-aware store expression
+     */
+    public static IrExpression pendingShortArrayAssignment(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression value
+    ) {
+        return new IrExpression(Kind.ARRAY_ASSIGN_SHORT, IrType.VOID, "pending", List.of(array, index, value));
+    }
+
+    /**
      * Creates a char-array store expression.
      *
      * @param array array expression
@@ -883,6 +915,22 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
      */
     public static IrExpression charArrayAssignment(final IrExpression array, final IrExpression index, final IrExpression value) {
         return new IrExpression(Kind.ARRAY_ASSIGN_CHAR, IrType.VOID, "", List.of(array, index, value));
+    }
+
+    /**
+     * Creates a char-array store that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param value value expression
+     * @return pending-aware store expression
+     */
+    public static IrExpression pendingCharArrayAssignment(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression value
+    ) {
+        return new IrExpression(Kind.ARRAY_ASSIGN_CHAR, IrType.VOID, "pending", List.of(array, index, value));
     }
 
     /**

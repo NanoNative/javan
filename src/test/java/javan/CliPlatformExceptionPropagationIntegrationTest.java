@@ -2244,6 +2244,332 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void narrowArrayStoresPreserveOrderRangesAndTransportFailures() throws Exception {
+        final Path project = project("narrow-array-store-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int sequence;
+                private static int completed;
+                private static int cleanups;
+                private static byte[] currentBytes;
+                private static short[] currentShorts;
+
+                private Main() {
+                }
+
+                private static byte[] orderedBytes(final byte[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static boolean[] orderedBooleans(final boolean[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static char[] orderedChars(final char[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static short[] orderedShorts(final short[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static int orderedIndex(final int index) {
+                    sequence = sequence * 10 + 2;
+                    return index;
+                }
+
+                private static int orderedValue(final int value) {
+                    sequence = sequence * 10 + 3;
+                    return value;
+                }
+
+                private static int failingValue() {
+                    sequence = sequence * 10 + 3;
+                    throw new IllegalStateException("narrow-rhs");
+                }
+
+                private static void orderedByteStore(final byte[] values, final int index, final int value) {
+                    orderedBytes(values)[orderedIndex(index)] = (byte) orderedValue(value);
+                    sequence = sequence * 10 + 4;
+                    completed++;
+                }
+
+                private static void orderedBooleanStore(final boolean[] values, final int index, final int value) {
+                    orderedBooleans(values)[orderedIndex(index)] = (orderedValue(value) & 1) != 0;
+                    sequence = sequence * 10 + 4;
+                    completed++;
+                }
+
+                private static void orderedCharStore(final char[] values, final int index, final int value) {
+                    orderedChars(values)[orderedIndex(index)] = (char) orderedValue(value);
+                    sequence = sequence * 10 + 4;
+                    completed++;
+                }
+
+                private static void orderedShortStore(final short[] values, final int index, final int value) {
+                    orderedShorts(values)[orderedIndex(index)] = (short) orderedValue(value);
+                    sequence = sequence * 10 + 4;
+                    completed++;
+                }
+
+                private static void charRhsFailure(final char[] values, final int index) {
+                    orderedChars(values)[orderedIndex(index)] = (char) failingValue();
+                }
+
+                private static void shortRhsFailure(final short[] values, final int index) {
+                    orderedShorts(values)[orderedIndex(index)] = (short) failingValue();
+                }
+
+                private static int directByteCatch(final byte[] values, final int index, final byte value) {
+                    try {
+                        values[index] = value;
+                        return 1;
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -1;
+                    }
+                }
+
+                private static void byteFinally(final byte[] values, final int index, final byte value) {
+                    try {
+                        values[index] = value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static void booleanFinally(final boolean[] values, final int index, final boolean value) {
+                    try {
+                        values[index] = value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static void charFinally(final char[] values, final int index, final char value) {
+                    try {
+                        values[index] = value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static void shortFinally(final short[] values, final int index, final short value) {
+                    try {
+                        values[index] = value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static int replaceBytesAndReturnIndex() {
+                    currentBytes = new byte[] {17};
+                    return 0;
+                }
+
+                private static int replaceShortsAndReturnValue() {
+                    currentShorts = new short[] {19};
+                    return 0x1ffff;
+                }
+
+                private static void storeIntoEvaluatedReceivers() {
+                    final byte[] originalBytes = {11};
+                    currentBytes = originalBytes;
+                    currentBytes[replaceBytesAndReturnIndex()] = (byte) 37;
+                    System.out.println(originalBytes[0] + ":" + currentBytes[0]);
+
+                    final short[] originalShorts = {13};
+                    currentShorts = originalShorts;
+                    currentShorts[0] = (short) replaceShortsAndReturnValue();
+                    System.out.println(originalShorts[0] + ":" + currentShorts[0]);
+                }
+
+                public static void main(final String[] args) {
+                    final byte[] bytes = {-1};
+                    final boolean[] booleans = {true};
+                    final char[] chars = {'X'};
+                    final short[] shorts = {-1};
+
+                    sequence = 0;
+                    orderedByteStore(bytes, 0, 0x180);
+                    System.out.println(sequence + ":" + bytes[0]);
+                    sequence = 0;
+                    orderedBooleanStore(booleans, 0, 0x18000);
+                    System.out.println(sequence + ":" + booleans[0]);
+                    sequence = 0;
+                    orderedCharStore(chars, 0, 0x1ffff);
+                    System.out.println(sequence + ":" + (int) chars[0]);
+                    sequence = 0;
+                    orderedShortStore(shorts, 0, 0x18000);
+                    System.out.println(sequence + ":" + shorts[0]);
+                    System.out.println(completed);
+
+                    sequence = 0;
+                    try {
+                        orderedByteStore(null, -1, 0x1ffff);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("byte-null:" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        orderedBooleanStore(booleans, 1, 0x1ffff);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("boolean-bounds:" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        charRhsFailure(null, -1);
+                    } catch (final IllegalStateException expected) {
+                        System.out.println(expected.getMessage() + ":" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        shortRhsFailure(shorts, 1);
+                    } catch (final IllegalStateException expected) {
+                        System.out.println(expected.getMessage() + ":" + sequence);
+                    }
+                    System.out.println(bytes[0] + ":" + booleans[0] + ":" + (int) chars[0] + ":" + shorts[0]);
+                    System.out.println(directByteCatch(bytes, 1, (byte) 99));
+
+                    try {
+                        byteFinally(null, -1, (byte) 1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("byte-cleanup");
+                    }
+                    try {
+                        booleanFinally(booleans, 1, true);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("boolean-cleanup");
+                    }
+                    try {
+                        charFinally(null, -1, 'A');
+                    } catch (final NullPointerException expected) {
+                        System.out.println("char-cleanup");
+                    }
+                    try {
+                        shortFinally(shorts, 1, (short) 1);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("short-cleanup");
+                    }
+                    System.out.println(cleanups);
+
+                    orderedBooleanStore(booleans, 0, 0x1ffff);
+                    orderedCharStore(chars, 0, 0x18000);
+                    orderedShortStore(shorts, 0, 0x1ffff);
+                    System.out.println(booleans[0] + ":" + (int) chars[0] + ":" + shorts[0] + ":" + completed);
+                    storeIntoEvaluatedReceivers();
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> environment = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, environment)).isEqualTo(jvmOutput).isEqualTo("""
+            1234:-128
+            1234:false
+            1234:65535
+            1234:-32768
+            4
+            byte-null:123
+            boolean-bounds:123
+            narrow-rhs:123
+            narrow-rhs:123
+            -128:false:65535:-32768
+            -1
+            byte-cleanup
+            boolean-cleanup
+            char-cleanup
+            short-cleanup
+            4
+            true:32768:-1:7
+            37:17
+            -1:19
+            """);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.stderr()).isEmpty();
+        assertThat(release.exitCode()).isZero();
+        final ProcessResult releaseRun = process(
+            project,
+            List.of(project.resolve(".javan/bin/narrow-array-store-transport").toString()),
+            defaultProcessTimeout(),
+            environment
+        );
+        assertThat(releaseRun.stderr()).isEmpty();
+        assertThat(releaseRun.exitCode()).isZero();
+        assertThat(releaseRun.stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
+    void uncaughtNarrowArrayStoreStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("narrow-array-store-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static void byteStore(final byte[] values, final int index, final byte value) {
+                    values[index] = value;
+                }
+
+                private static void shortStore(final short[] values, final int index, final short value) {
+                    values[index] = value;
+                }
+
+                private static void boundsCaller() {
+                    byteStore(new byte[1], 1, (byte) 37);
+                    System.out.println("effect");
+                }
+
+                private static void nullCaller() {
+                    shortStore(null, -1, (short) 41);
+                    System.out.println("effect");
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    if (args.length == 0) {
+                        boundsCaller();
+                    } else {
+                        nullCaller();
+                    }
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult bounds = nativeRun(project);
+        assertThat(bounds.exitCode()).isNotZero();
+        assertThat(bounds.stdout()).isEqualTo("before\n");
+        assertThat(bounds.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "values[index] = value;"
+        );
+
+        final ProcessResult nullResult = process(
+            project,
+            List.of(project.resolve(".javan/bin/narrow-array-store-uncaught").toString(), "null")
+        );
+        assertThat(nullResult.exitCode()).isNotZero();
+        assertThat(nullResult.stdout()).isEqualTo("before\n");
+        assertThat(nullResult.stderr()).contains(
+            "java/lang/NullPointerException",
+            "values[index] = value;"
+        );
+    }
+
+    @Test
     void arrayLengthPreservesValuesAndTransportsNullFailures() throws Exception {
         final Path project = project("array-length-transport");
         writeJava(project, "com.acme.Main", """

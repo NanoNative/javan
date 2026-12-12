@@ -7275,28 +7275,6 @@ final class CoreBehaviorTest {
     }
 
     @Test
-    void staticVerifierRejectsProtectedCallToGeneratedByteArrayWriteHelper() {
-        final List<Diagnostic> diagnostics = verifyProtectedGeneratedHelper(
-            "()V",
-            instruction(0, 84, "bastore"),
-            instruction(1, 177, "return")
-        );
-
-        assertThat(diagnostics).extracting(Diagnostic::code).contains("JAVAN014");
-    }
-
-    @Test
-    void staticVerifierRejectsProtectedCallToGeneratedShortArrayWriteHelper() {
-        final List<Diagnostic> diagnostics = verifyProtectedGeneratedHelper(
-            "()V",
-            instruction(0, 86, "sastore"),
-            instruction(1, 177, "return")
-        );
-
-        assertThat(diagnostics).extracting(Diagnostic::code).contains("JAVAN014");
-    }
-
-    @Test
     void staticVerifierRejectsProtectedCallToGeneratedIntegerDivisionHelper() {
         final List<Diagnostic> diagnostics = verifyProtectedGeneratedHelper(
             "()I",

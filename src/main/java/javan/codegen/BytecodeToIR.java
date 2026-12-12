@@ -1133,15 +1133,8 @@ public final class BytecodeToIR {
                     }
                 }
             }
-            if (instruction.opcode() == 79 || instruction.opcode() == 80) {
-                for (final String type : BytecodeSupport.intLongArrayStoreThrowableTypes()) {
-                    if (!caughtBy(classes, method, instruction.offset(), type)) {
-                        result.add(type);
-                    }
-                }
-            }
-            if (instruction.opcode() == 81 || instruction.opcode() == 82) {
-                for (final String type : BytecodeSupport.floatingArrayStoreThrowableTypes()) {
+            if (BytecodeSupport.isTypedPrimitiveArrayStore(instruction.opcode())) {
+                for (final String type : BytecodeSupport.primitiveArrayStoreThrowableTypes()) {
                     if (!caughtBy(classes, method, instruction.offset(), type)) {
                         result.add(type);
                     }
@@ -1830,11 +1823,8 @@ public final class BytecodeToIR {
         if (bytecodeInstruction.opcode() == 83) {
             possibleTypes.addAll(BytecodeSupport.objectArrayStoreThrowableTypes());
         }
-        if (bytecodeInstruction.opcode() == 79 || bytecodeInstruction.opcode() == 80) {
-            possibleTypes.addAll(BytecodeSupport.intLongArrayStoreThrowableTypes());
-        }
-        if (bytecodeInstruction.opcode() == 81 || bytecodeInstruction.opcode() == 82) {
-            possibleTypes.addAll(BytecodeSupport.floatingArrayStoreThrowableTypes());
+        if (BytecodeSupport.isTypedPrimitiveArrayStore(bytecodeInstruction.opcode())) {
+            possibleTypes.addAll(BytecodeSupport.primitiveArrayStoreThrowableTypes());
         }
         if (bytecodeInstruction.methodRef().isPresent()) {
             final MethodRef reference = bytecodeInstruction.methodRef().orElseThrow();
@@ -3822,7 +3812,7 @@ public final class BytecodeToIR {
         final IrExpression value = popInt(classFile, method, stack);
         final IrExpression index = popInt(classFile, method, stack);
         final IrExpression array = popObject(classFile, method, stack);
-        instructions.add(IrInstruction.assignArrayByte(array, index, value));
+        instructions.add(IrInstruction.assignPendingArrayByte(array, index, value));
     }
 
     static void storeShortArray(
@@ -3834,7 +3824,7 @@ public final class BytecodeToIR {
         final IrExpression value = popInt(classFile, method, stack);
         final IrExpression index = popInt(classFile, method, stack);
         final IrExpression array = popObject(classFile, method, stack);
-        instructions.add(IrInstruction.assignArrayShort(array, index, value));
+        instructions.add(IrInstruction.assignPendingArrayShort(array, index, value));
     }
 
     static void storeCharArray(
@@ -3846,7 +3836,7 @@ public final class BytecodeToIR {
         final IrExpression value = popInt(classFile, method, stack);
         final IrExpression index = popInt(classFile, method, stack);
         final IrExpression array = popObject(classFile, method, stack);
-        instructions.add(IrInstruction.assignArrayChar(array, index, value));
+        instructions.add(IrInstruction.assignPendingArrayChar(array, index, value));
     }
 
     static void arrayLength(

@@ -641,6 +641,26 @@ public record IrInstruction(
     }
 
     /**
+     * Creates a pending-aware byte-backed array assignment instruction.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param expression assigned value
+     * @return IR instruction
+     */
+    public static IrInstruction assignPendingArrayByte(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression expression
+    ) {
+        return new IrInstruction(
+            Op.ASSIGN_ARRAY_BYTE,
+            Optional.empty(),
+            Optional.of(IrExpression.pendingByteArrayAssignment(array, index, expression))
+        );
+    }
+
+    /**
      * Creates a short-array assignment instruction.
      *
      * @param array array expression
@@ -657,6 +677,26 @@ public record IrInstruction(
     }
 
     /**
+     * Creates a pending-aware short-array assignment instruction.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param expression assigned value
+     * @return IR instruction
+     */
+    public static IrInstruction assignPendingArrayShort(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression expression
+    ) {
+        return new IrInstruction(
+            Op.ASSIGN_ARRAY_SHORT,
+            Optional.empty(),
+            Optional.of(IrExpression.pendingShortArrayAssignment(array, index, expression))
+        );
+    }
+
+    /**
      * Creates a char-array assignment instruction.
      *
      * @param array array expression
@@ -669,6 +709,26 @@ public record IrInstruction(
             Op.ASSIGN_ARRAY_CHAR,
             Optional.empty(),
             Optional.of(IrExpression.charArrayAssignment(array, index, expression))
+        );
+    }
+
+    /**
+     * Creates a pending-aware char-array assignment instruction.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param expression assigned value
+     * @return IR instruction
+     */
+    public static IrInstruction assignPendingArrayChar(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression expression
+    ) {
+        return new IrInstruction(
+            Op.ASSIGN_ARRAY_CHAR,
+            Optional.empty(),
+            Optional.of(IrExpression.pendingCharArrayAssignment(array, index, expression))
         );
     }
 

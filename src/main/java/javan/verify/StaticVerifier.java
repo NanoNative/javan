@@ -3419,11 +3419,8 @@ public final class StaticVerifier {
         if (instruction.opcode() == 83) {
             return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
         }
-        if (instruction.opcode() == 79 || instruction.opcode() == 80) {
-            return supportedArrayThrowable(BytecodeSupport.intLongArrayStoreThrowableTypes(), catchType);
-        }
-        if (instruction.opcode() == 81 || instruction.opcode() == 82) {
-            return supportedArrayThrowable(BytecodeSupport.floatingArrayStoreThrowableTypes(), catchType);
+        if (BytecodeSupport.isTypedPrimitiveArrayStore(instruction.opcode())) {
+            return supportedArrayThrowable(BytecodeSupport.primitiveArrayStoreThrowableTypes(), catchType);
         }
         return supportedCheckcastThrowable(classes, instruction, catchType);
     }
@@ -3442,11 +3439,8 @@ public final class StaticVerifier {
         if (instruction.opcode() == 83) {
             return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
         }
-        if (instruction.opcode() == 79 || instruction.opcode() == 80) {
-            return supportedArrayThrowable(BytecodeSupport.intLongArrayStoreThrowableTypes(), catchType);
-        }
-        if (instruction.opcode() == 81 || instruction.opcode() == 82) {
-            return supportedArrayThrowable(BytecodeSupport.floatingArrayStoreThrowableTypes(), catchType);
+        if (BytecodeSupport.isTypedPrimitiveArrayStore(instruction.opcode())) {
+            return supportedArrayThrowable(BytecodeSupport.primitiveArrayStoreThrowableTypes(), catchType);
         }
         return supportedCheckcastThrowable(classes, instruction, catchType);
     }
@@ -4064,15 +4058,8 @@ public final class StaticVerifier {
                     }
                 }
             }
-            if (instruction.opcode() == 79 || instruction.opcode() == 80) {
-                for (final String type : BytecodeSupport.intLongArrayStoreThrowableTypes()) {
-                    if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
-                        result.add(type);
-                    }
-                }
-            }
-            if (instruction.opcode() == 81 || instruction.opcode() == 82) {
-                for (final String type : BytecodeSupport.floatingArrayStoreThrowableTypes()) {
+            if (BytecodeSupport.isTypedPrimitiveArrayStore(instruction.opcode())) {
+                for (final String type : BytecodeSupport.primitiveArrayStoreThrowableTypes()) {
                     if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
                         result.add(type);
                     }
@@ -4658,12 +4645,9 @@ public final class StaticVerifier {
                 && !supportedArrayReadThrowable(instruction, "java/lang/Throwable")
                 && !(instruction.opcode() == 83 && supportedArrayThrowable(
                     BytecodeSupport.objectArrayStoreThrowableTypes(), "java/lang/Throwable"))
-                && !((instruction.opcode() == 79 || instruction.opcode() == 80)
+                && !(BytecodeSupport.isTypedPrimitiveArrayStore(instruction.opcode())
                     && supportedArrayThrowable(
-                        BytecodeSupport.intLongArrayStoreThrowableTypes(), "java/lang/Throwable"))
-                && !((instruction.opcode() == 81 || instruction.opcode() == 82)
-                    && supportedArrayThrowable(
-                        BytecodeSupport.floatingArrayStoreThrowableTypes(), "java/lang/Throwable"))
+                        BytecodeSupport.primitiveArrayStoreThrowableTypes(), "java/lang/Throwable"))
                 && !(instruction.className().isPresent()
                     && JdkCallSupport.isThrowingRuntimeCheckcastTarget(
                         classes,

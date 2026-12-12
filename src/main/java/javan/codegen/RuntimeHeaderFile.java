@@ -373,6 +373,7 @@ final class RuntimeHeaderFile {
         int javan_byte_array_get(void* array, int index);
         int javan_byte_array_get_pending(void* array, int index);
         void javan_byte_array_set(void* array, int index, int value);
+        void javan_byte_array_set_pending(void* array, int index, int value);
         void* javan_byte_array_from(const signed char* data, int length);
         JavanByteArray javan_byte_array_export(void* array);
         /* Borrowed mutable view valid only for the external call; the generated caller roots the array. Do not retain or free data. */
@@ -381,6 +382,7 @@ final class RuntimeHeaderFile {
         int javan_short_array_get(void* array, int index);
         int javan_short_array_get_pending(void* array, int index);
         void javan_short_array_set(void* array, int index, int value);
+        void javan_short_array_set_pending(void* array, int index, int value);
         void* javan_char_array_new(int length);
         void* javan_character_to_chars(int value);
         void javan_character_to_chars_into(void** result, int value);
@@ -396,6 +398,7 @@ final class RuntimeHeaderFile {
         int javan_char_array_get(void* array, int index);
         int javan_char_array_get_pending(void* array, int index);
         void javan_char_array_set(void* array, int index, int value);
+        void javan_char_array_set_pending(void* array, int index, int value);
         int javan_array_length(void* array);
         void javan_arrays_copy_of_object_into(void** result, void* array, int new_length);
         void javan_arrays_copy_of_boolean_into(void** result, void* array, int new_length);

@@ -5174,15 +5174,39 @@ public final class CCodegen {
                 );
                 break;
             }
-            case ASSIGN_ARRAY_BYTE:
-                emitArraySet(c, "javan_byte_array_set", instruction.expression().orElseThrow().arguments(), objectResultSymbols, nativeWrapperSymbols);
+            case ASSIGN_ARRAY_BYTE: {
+                final javan.ir.IrExpression store = instruction.expression().orElseThrow();
+                emitArraySet(
+                    c,
+                    "pending".equals(store.value()) ? "javan_byte_array_set_pending" : "javan_byte_array_set",
+                    store.arguments(),
+                    objectResultSymbols,
+                    nativeWrapperSymbols
+                );
                 break;
-            case ASSIGN_ARRAY_SHORT:
-                emitArraySet(c, "javan_short_array_set", instruction.expression().orElseThrow().arguments(), objectResultSymbols, nativeWrapperSymbols);
+            }
+            case ASSIGN_ARRAY_SHORT: {
+                final javan.ir.IrExpression store = instruction.expression().orElseThrow();
+                emitArraySet(
+                    c,
+                    "pending".equals(store.value()) ? "javan_short_array_set_pending" : "javan_short_array_set",
+                    store.arguments(),
+                    objectResultSymbols,
+                    nativeWrapperSymbols
+                );
                 break;
-            case ASSIGN_ARRAY_CHAR:
-                emitArraySet(c, "javan_char_array_set", instruction.expression().orElseThrow().arguments(), objectResultSymbols, nativeWrapperSymbols);
+            }
+            case ASSIGN_ARRAY_CHAR: {
+                final javan.ir.IrExpression store = instruction.expression().orElseThrow();
+                emitArraySet(
+                    c,
+                    "pending".equals(store.value()) ? "javan_char_array_set_pending" : "javan_char_array_set",
+                    store.arguments(),
+                    objectResultSymbols,
+                    nativeWrapperSymbols
+                );
                 break;
+            }
             case ASSIGN_ARRAY_LONG: {
                 final javan.ir.IrExpression store = instruction.expression().orElseThrow();
                 emitArraySet(

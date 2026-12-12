@@ -146,8 +146,8 @@ final class CliMapEntryExceptionRangeIntegrationTest extends CliIntegrationSuppo
     }
 
     @Test
-    void rejectsUnmodeledByteArrayStoreInsideProtectedRange() throws Exception {
-        final Path project = project("unmodeled-byte-array-store-handler");
+    void catchesByteArrayStoreBoundsFailureInsideProtectedRange() throws Exception {
+        final Path project = project("byte-array-store-handler");
         writeJava(project, "com.acme.Main", """
             package com.acme;
             public final class Main {
@@ -163,10 +163,13 @@ final class CliMapEntryExceptionRangeIntegrationTest extends CliIntegrationSuppo
                 }
             }
             """);
-        assertThat(runJvm(project, "com.acme.Main")).isEqualTo("37\nbounds\n");
+        final String expected = runJvm(project, "com.acme.Main");
         final CliRun build = run(tempDir, "build", project.toString());
-        assertThat(build.exitCode()).isNotZero();
-        assertThat(build.stderr()).contains("JAVAN014");
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final ProcessResult result = process(project,
+            List.of(project.resolve(".javan/bin/byte-array-store-handler").toString()));
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(result.stdout()).isEqualTo(expected).isEqualTo("37\nbounds\n");
     }
 
     @Test
