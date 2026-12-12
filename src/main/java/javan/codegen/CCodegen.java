@@ -5400,6 +5400,19 @@ public final class CCodegen {
         if (instruction.sourceLocation().isEmpty()) {
             return false;
         }
+        if (instruction.op() == IrInstruction.Op.BRANCH_IF && instruction.expression().isPresent()) {
+            final IrExpression condition = instruction.expression().orElseThrow();
+            if (condition.kind() == IrExpression.Kind.INT_COMPARE
+                && "==".equals(condition.value())
+                && condition.arguments().size() == 2
+                && condition.arguments().get(0).kind() == IrExpression.Kind.CALL
+                && "javan_pending_has".equals(condition.arguments().get(0).value())
+                && condition.arguments().get(0).arguments().isEmpty()
+                && condition.arguments().get(1).kind() == IrExpression.Kind.INT_LITERAL
+                && "0".equals(condition.arguments().get(1).value())) {
+                return false;
+            }
+        }
         switch (instruction.op()) {
             case LABEL:
             case JUMP:

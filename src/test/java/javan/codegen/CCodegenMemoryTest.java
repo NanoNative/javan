@@ -1938,6 +1938,51 @@ final class CCodegenMemoryTest {
     }
 
     @Test
+    void omitsSourceContextForPurePendingStatusBranch() throws Exception {
+        final IrProgram program = new IrProgram(
+            List.of(),
+            List.of(new IrFunction(
+                "com/acme/Main",
+                "main",
+                "()V",
+                "main_symbol",
+                IrType.VOID,
+                List.of(),
+                List.of(),
+                List.of(
+                    IrInstruction.branchIf(
+                        "done",
+                        IrExpression.intComparison(
+                            "==",
+                            IrExpression.intCall("javan_pending_has", List.of()),
+                            IrExpression.intLiteral(0)
+                        )
+                    ).withSourceLocation(new IrSourceLocation(
+                        "com/acme/Main",
+                        "main",
+                        "()V",
+                        3,
+                        Optional.of("Main.java"),
+                        Optional.of(12)
+                    )),
+                    IrInstruction.label("done"),
+                    IrInstruction.returnVoid()
+                )
+            )),
+            "main_symbol"
+        );
+
+        final String generated = Files.readString(new CCodegen().generate(program, tempDir));
+
+        assertThat(generated).contains(
+            "javan_expr_tmp_0 = javan_pending_has();",
+            "if ((javan_expr_tmp_0 == 0)) {",
+            "goto done;"
+        );
+        assertThat(generated).doesNotContain("javan_source_context_0", "javan_source_enter", "javan_source_clear");
+    }
+
+    @Test
     void rootsPanicStringConcatObjectOperandsUntilPanicCall() throws Exception {
         final IrProgram program = new IrProgram(
             List.of(nodeClass()),
