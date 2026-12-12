@@ -326,6 +326,144 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void typedArrayReadsRunFinallyBeforeReturningOrPropagating() throws Exception {
+        final Path project = project("typed-array-read-finally");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int cleanups;
+                private static int completed;
+
+                private Main() {
+                }
+
+                private static Object referenceRead(final Object[] values, final int index) {
+                    try {
+                        return values[index];
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static int intRead(final int[] values, final int index) {
+                    try {
+                        return values[index];
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static int arrayLength(final Object[] values) {
+                    try {
+                        return values.length;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static Object referenceCaller(final Object[] values, final int index) {
+                    final Object value = referenceRead(values, index);
+                    completed++;
+                    return value;
+                }
+
+                private static int intCaller(final int[] values, final int index) {
+                    final int value = intRead(values, index);
+                    completed++;
+                    return value;
+                }
+
+                private static int lengthCaller(final Object[] values) {
+                    final int value = arrayLength(values);
+                    completed++;
+                    return value;
+                }
+
+                public static void main(final String[] args) {
+                    final String marker = "marker";
+                    final Object[] references = new Object[] {marker, null};
+                    final int[] integers = new int[] {37, 0};
+                    System.out.println(referenceCaller(references, 0) == marker);
+                    System.out.println(referenceCaller(references, 1) == null);
+                    System.out.println(cleanups + ":" + completed);
+                    try {
+                        referenceCaller(null, -1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("reference-null:" + cleanups + ":" + completed);
+                    }
+                    try {
+                        referenceCaller(references, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("reference-bounds:" + cleanups + ":" + completed);
+                    }
+
+                    System.out.println(intCaller(integers, 0));
+                    System.out.println(intCaller(integers, 1));
+                    System.out.println(cleanups + ":" + completed);
+                    try {
+                        intCaller(null, -1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("int-null:" + cleanups + ":" + completed);
+                    }
+                    try {
+                        intCaller(integers, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("int-bounds:" + cleanups + ":" + completed);
+                    }
+
+                    System.out.println(lengthCaller(references));
+                    System.out.println(cleanups + ":" + completed);
+                    try {
+                        lengthCaller(null);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("length-null:" + cleanups + ":" + completed);
+                    }
+                    System.out.println(referenceCaller(references, 0) == marker);
+                    System.out.println(intCaller(integers, 0));
+                    System.out.println(lengthCaller(references));
+                    System.out.println(cleanups + ":" + completed);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> stress = Map.of(
+            "JAVAN_HEAP_LIMIT_BYTES", "2048",
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, stress)).isEqualTo(jvmOutput).isEqualTo("""
+            true
+            true
+            2:2
+            reference-null:3:2
+            reference-bounds:4:2
+            37
+            0
+            6:4
+            int-null:7:4
+            int-bounds:8:4
+            2
+            9:5
+            length-null:10:5
+            true
+            37
+            2
+            13:8
+            """);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.exitCode()).as(release.stderr()).isZero();
+        assertThat(process(
+            project,
+            List.of(project.resolve(".javan/bin/typed-array-read-finally").toString()),
+            defaultProcessTimeout(),
+            stress
+        ).stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
     void objectArrayLoadsPreserveEvaluationOrderAndTransportFailures() throws Exception {
         final Path project = project("object-array-load-transport");
         writeJava(project, "com.acme.Main", """
