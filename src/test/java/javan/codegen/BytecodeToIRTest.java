@@ -4836,6 +4836,64 @@ final class BytecodeToIRTest {
     }
 
     @Test
+    void lowersNarrowStaticFieldWritesWithDescriptorConversions() {
+        final ClassFile state = classFile(
+            "com/acme/State",
+            "java/lang/Object",
+            0,
+            List.of(),
+            List.of(
+                new FieldInfo(0x0008, "flag", "Z"),
+                new FieldInfo(0x0008, "small", "B"),
+                new FieldInfo(0x0008, "letter", "C"),
+                new FieldInfo(0x0008, "narrow", "S")
+            ),
+            List.of()
+        );
+
+        final IrFunction function = lower(method(
+            0x0008,
+            "main",
+            "(IIII)V",
+            1,
+            4,
+            plain(0, 26, "iload_0"),
+            fieldInstruction(1, 179, "putstatic", new FieldRef("com/acme/State", "flag", "Z")),
+            plain(2, 27, "iload_1"),
+            fieldInstruction(3, 179, "putstatic", new FieldRef("com/acme/State", "small", "B")),
+            plain(4, 28, "iload_2"),
+            fieldInstruction(5, 179, "putstatic", new FieldRef("com/acme/State", "letter", "C")),
+            plain(6, 29, "iload_3"),
+            fieldInstruction(7, 179, "putstatic", new FieldRef("com/acme/State", "narrow", "S")),
+            plain(8, 177, "return")
+        ), state);
+
+        assertThat(function.instructions()).containsExactly(
+            IrInstruction.assignStaticFieldInt(
+                "com/acme/State",
+                "flag",
+                IrExpression.intBinary("&", IrExpression.intLocal("arg0"), IrExpression.intLiteral(1))
+            ),
+            IrInstruction.assignStaticFieldInt(
+                "com/acme/State",
+                "small",
+                IrExpression.intCall("javan_i2b", List.of(IrExpression.intLocal("arg1")))
+            ),
+            IrInstruction.assignStaticFieldInt(
+                "com/acme/State",
+                "letter",
+                IrExpression.intBinary("&", IrExpression.intLocal("arg2"), IrExpression.intLiteral(65_535))
+            ),
+            IrInstruction.assignStaticFieldInt(
+                "com/acme/State",
+                "narrow",
+                IrExpression.intCall("javan_i2s", List.of(IrExpression.intLocal("arg3")))
+            ),
+            IrInstruction.returnVoid()
+        );
+    }
+
+    @Test
     void lowersTypedStaticFieldReadsToTypedIrExpressions() {
         final ClassFile state = classFile(
             "com/acme/State",
@@ -4960,9 +5018,35 @@ final class BytecodeToIRTest {
                 "com/acme/Box",
                 "flag",
                 IrExpression.objectLocal("arg0"),
-                IrExpression.intLocal("arg1")
+                IrExpression.intBinary("&", IrExpression.intLocal("arg1"), IrExpression.intLiteral(1))
             ),
             IrInstruction.returnInt(IrExpression.intField("com/acme/Box", "flag", IrExpression.objectLocal("arg0")))
+        );
+    }
+
+    @Test
+    void doesNotRepeatExistingNarrowFieldConversion() {
+        final IrFunction function = lowerMain(method(
+            0x0008,
+            "main",
+            "(Lcom/acme/Box;I)V",
+            2,
+            2,
+            plain(0, 42, "aload_0"),
+            plain(1, 27, "iload_1"),
+            plain(2, 145, "i2b"),
+            fieldInstruction(3, 181, "putfield", new FieldRef("com/acme/Box", "small", "B")),
+            plain(4, 177, "return")
+        ));
+
+        assertThat(function.instructions()).containsExactly(
+            IrInstruction.assignFieldInt(
+                "com/acme/Box",
+                "small",
+                IrExpression.objectLocal("arg0"),
+                IrExpression.intCall("javan_i2b", List.of(IrExpression.intLocal("arg1")))
+            ),
+            IrInstruction.returnVoid()
         );
     }
 

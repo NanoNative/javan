@@ -419,7 +419,11 @@ final class BytecodeToIRInvokeSupport {
         final IrType type = requiredIrType(staticFieldType(classes, fieldRef), classFile, method, instruction);
         final String owner = ClassInitializationGraph.staticFieldOwner(classes, fieldRef).orElse(fieldRef.owner());
         switch (type) {
-            case INT -> instructions.add(IrInstruction.assignStaticFieldInt(owner, fieldRef.name(), popInt(classFile, method, stack)));
+            case INT -> instructions.add(IrInstruction.assignStaticFieldInt(
+                owner,
+                fieldRef.name(),
+                narrowIntegralFieldValue(fieldRef.descriptor(), popInt(classFile, method, stack))
+            ));
             case LONG -> instructions.add(IrInstruction.assignStaticFieldLong(owner, fieldRef.name(), popLong(classFile, method, stack)));
             case FLOAT -> instructions.add(IrInstruction.assignStaticFieldFloat(owner, fieldRef.name(), popFloat(classFile, method, stack)));
             case DOUBLE -> instructions.add(IrInstruction.assignStaticFieldDouble(owner, fieldRef.name(), popDouble(classFile, method, stack)));
@@ -479,7 +483,10 @@ final class BytecodeToIRInvokeSupport {
         final IrType type = requiredIrType(fieldType(fieldRef.descriptor()), classFile, method, instruction);
         switch (type) {
             case INT -> {
-                final IrExpression value = popInt(classFile, method, stack);
+                final IrExpression value = narrowIntegralFieldValue(
+                    fieldRef.descriptor(),
+                    popInt(classFile, method, stack)
+                );
                 final IrExpression receiver = popObject(classFile, method, stack);
                 instructions.add(IrInstruction.assignFieldInt(fieldRef.owner(), fieldRef.name(), receiver, value));
             }
@@ -505,6 +512,32 @@ final class BytecodeToIRInvokeSupport {
             }
             case VOID -> throw new IllegalStateException("void instance field write is invalid");
         }
+    }
+
+    static IrExpression narrowIntegralFieldValue(final String descriptor, final IrExpression value) {
+        if (value.kind() == IrExpression.Kind.INT_LITERAL) {
+            final int literal = Integer.parseInt(value.value());
+            return switch (descriptor) {
+                case "Z" -> IrExpression.intLiteral(literal & 1);
+                case "B" -> IrExpression.intLiteral((byte) literal);
+                case "C" -> IrExpression.intLiteral(literal & 65_535);
+                case "S" -> IrExpression.intLiteral((short) literal);
+                default -> value;
+            };
+        }
+        return switch (descriptor) {
+            case "Z" -> value.kind() == IrExpression.Kind.INT_BINARY && "&".equals(value.value())
+                && value.arguments().get(1).equals(IrExpression.intLiteral(1))
+                    ? value : IrExpression.intBinary("&", value, IrExpression.intLiteral(1));
+            case "B" -> value.kind() == IrExpression.Kind.CALL && "javan_i2b".equals(value.value())
+                ? value : IrExpression.intCall("javan_i2b", List.of(value));
+            case "C" -> value.kind() == IrExpression.Kind.INT_BINARY && "&".equals(value.value())
+                && value.arguments().get(1).equals(IrExpression.intLiteral(65_535))
+                    ? value : IrExpression.intBinary("&", value, IrExpression.intLiteral(65_535));
+            case "S" -> value.kind() == IrExpression.Kind.CALL && "javan_i2s".equals(value.value())
+                ? value : IrExpression.intCall("javan_i2s", List.of(value));
+            default -> value;
+        };
     }
 
     static IrType requiredIrType(

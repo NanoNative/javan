@@ -547,6 +547,11 @@ round division toward zero and preserve the dividend sign on a nonzero remainder
 transports `ArithmeticException` with `/ by zero` through supported handlers and generated callers.
 The minimum-value divided by `-1` returns the minimum value, and its remainder is zero, without
 executing undefined native arithmetic.
+Direct `putfield` and `putstatic` writes to exact `boolean`, `byte`, `char` and `short` descriptors
+apply the JVM's narrowing at the store boundary. Boolean values retain their low bit, byte and
+short values retain their signed low bits, and char values retain their unsigned low 16 bits.
+Receiver and value evaluation, static initialization, null failures and other field descriptors
+retain their existing behavior.
 The corresponding boxed `Float` and `Double` instance methods preserve receiver evaluation and
 transport null-receiver `NullPointerException`. Boxed primitive value methods also transport a
 null receiver as `NullPointerException`, including compiler-generated unboxing.
