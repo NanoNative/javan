@@ -540,6 +540,11 @@ its available representation. Floating-point `%` uses the Java remainder operati
 and `double`, including NaN, infinities, subnormal values and the sign of zero. Operand evaluation
 order is preserved. The static `Float.isNaN`, `Float.isInfinite`, `Double.isNaN` and
 `Double.isInfinite` methods classify finite values, infinities and NaNs by their representations.
+Signed `int` and `long` division and remainder evaluate both operands once from left to right,
+round division toward zero and preserve the dividend sign on a nonzero remainder. A zero divisor
+transports `ArithmeticException` with `/ by zero` through supported handlers and generated callers.
+The minimum-value divided by `-1` returns the minimum value, and its remainder is zero, without
+executing undefined native arithmetic.
 The corresponding boxed `Float` and `Double` instance methods preserve receiver evaluation and
 transport null-receiver `NullPointerException`. Boxed primitive value methods also transport a
 null receiver as `NullPointerException`, including compiler-generated unboxing.

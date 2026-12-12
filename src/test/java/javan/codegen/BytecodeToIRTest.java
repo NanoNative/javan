@@ -6142,7 +6142,7 @@ final class BytecodeToIRTest {
     }
 
     @Test
-    void lowersIntDivisionToIrExpression() {
+    void lowersIntDivisionThroughCheckedRuntimeOperation() {
         final IrFunction function = lowerMain(method(
             0x0008,
             "main",
@@ -6155,17 +6155,20 @@ final class BytecodeToIRTest {
             plain(3, 172, "ireturn")
         ));
 
-        assertThat(function.instructions()).containsExactly(
-            IrInstruction.returnInt(IrExpression.intBinary(
-                "/",
-                IrExpression.intLocal("arg0"),
-                IrExpression.intLocal("arg1")
-            ))
-        );
+        assertThat(function.instructions()).anySatisfy(instruction -> {
+            assertThat(instruction.op()).isEqualTo(IrInstruction.Op.ASSIGN_INT);
+            assertThat(instruction.expression()).hasValueSatisfying(expression -> {
+                assertThat(expression.kind()).isEqualTo(IrExpression.Kind.CALL);
+                assertThat(expression.value()).isEqualTo("javan_int_divide_pending");
+            });
+        });
+        assertThat(function.instructions()).anySatisfy(instruction -> {
+            assertThat(instruction.op()).isEqualTo(IrInstruction.Op.PROPAGATE_PENDING);
+        });
     }
 
     @Test
-    void lowersIntRemainderToIrExpression() {
+    void lowersIntRemainderThroughCheckedRuntimeOperation() {
         final IrFunction function = lowerMain(method(
             0x0008,
             "main",
@@ -6178,17 +6181,20 @@ final class BytecodeToIRTest {
             plain(3, 172, "ireturn")
         ));
 
-        assertThat(function.instructions()).containsExactly(
-            IrInstruction.returnInt(IrExpression.intBinary(
-                "%",
-                IrExpression.intLocal("arg0"),
-                IrExpression.intLocal("arg1")
-            ))
-        );
+        assertThat(function.instructions()).anySatisfy(instruction -> {
+            assertThat(instruction.op()).isEqualTo(IrInstruction.Op.ASSIGN_INT);
+            assertThat(instruction.expression()).hasValueSatisfying(expression -> {
+                assertThat(expression.kind()).isEqualTo(IrExpression.Kind.CALL);
+                assertThat(expression.value()).isEqualTo("javan_int_remainder_pending");
+            });
+        });
+        assertThat(function.instructions()).anySatisfy(instruction -> {
+            assertThat(instruction.op()).isEqualTo(IrInstruction.Op.PROPAGATE_PENDING);
+        });
     }
 
     @Test
-    void lowersLongDivisionToIrExpression() {
+    void lowersLongDivisionThroughCheckedRuntimeOperation() {
         final IrFunction function = lowerMain(method(
             0x0008,
             "main",
@@ -6201,17 +6207,20 @@ final class BytecodeToIRTest {
             plain(3, 173, "lreturn")
         ));
 
-        assertThat(function.instructions()).containsExactly(
-            IrInstruction.returnLong(IrExpression.longBinary(
-                "/",
-                IrExpression.longLocal("arg0"),
-                IrExpression.longLocal("arg1")
-            ))
-        );
+        assertThat(function.instructions()).anySatisfy(instruction -> {
+            assertThat(instruction.op()).isEqualTo(IrInstruction.Op.ASSIGN_LONG);
+            assertThat(instruction.expression()).hasValueSatisfying(expression -> {
+                assertThat(expression.kind()).isEqualTo(IrExpression.Kind.CALL);
+                assertThat(expression.value()).isEqualTo("javan_long_divide_pending");
+            });
+        });
+        assertThat(function.instructions()).anySatisfy(instruction -> {
+            assertThat(instruction.op()).isEqualTo(IrInstruction.Op.PROPAGATE_PENDING);
+        });
     }
 
     @Test
-    void lowersLongRemainderToIrExpression() {
+    void lowersLongRemainderThroughCheckedRuntimeOperation() {
         final IrFunction function = lowerMain(method(
             0x0008,
             "main",
@@ -6224,13 +6233,16 @@ final class BytecodeToIRTest {
             plain(3, 173, "lreturn")
         ));
 
-        assertThat(function.instructions()).containsExactly(
-            IrInstruction.returnLong(IrExpression.longBinary(
-                "%",
-                IrExpression.longLocal("arg0"),
-                IrExpression.longLocal("arg1")
-            ))
-        );
+        assertThat(function.instructions()).anySatisfy(instruction -> {
+            assertThat(instruction.op()).isEqualTo(IrInstruction.Op.ASSIGN_LONG);
+            assertThat(instruction.expression()).hasValueSatisfying(expression -> {
+                assertThat(expression.kind()).isEqualTo(IrExpression.Kind.CALL);
+                assertThat(expression.value()).isEqualTo("javan_long_remainder_pending");
+            });
+        });
+        assertThat(function.instructions()).anySatisfy(instruction -> {
+            assertThat(instruction.op()).isEqualTo(IrInstruction.Op.PROPAGATE_PENDING);
+        });
     }
 
     @Test

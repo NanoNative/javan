@@ -7275,17 +7275,6 @@ final class CoreBehaviorTest {
     }
 
     @Test
-    void staticVerifierRejectsProtectedCallToGeneratedIntegerDivisionHelper() {
-        final List<Diagnostic> diagnostics = verifyProtectedGeneratedHelper(
-            "()I",
-            instruction(0, 108, "idiv"),
-            instruction(1, 172, "ireturn")
-        );
-
-        assertThat(diagnostics).extracting(Diagnostic::code).contains("JAVAN014");
-    }
-
-    @Test
     void staticVerifierRejectsProtectedCallToGeneratedAllocationHelper() {
         final List<Diagnostic> diagnostics = verifyProtectedGeneratedHelper(
             "()Ljava/lang/Object;",

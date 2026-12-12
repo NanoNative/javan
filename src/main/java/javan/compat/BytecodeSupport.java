@@ -179,24 +179,6 @@ public final class BytecodeSupport {
     }
 
     /**
-     * Returns the platform exceptions that int and long array stores can transport.
-     *
-     * @return ordered throwable internal names for {@code iastore} and {@code lastore}
-     */
-    public static List<String> intLongArrayStoreThrowableTypes() {
-        return primitiveArrayStoreThrowableTypes();
-    }
-
-    /**
-     * Returns the platform exceptions that float and double array stores can transport.
-     *
-     * @return ordered throwable internal names for {@code fastore} and {@code dastore}
-     */
-    public static List<String> floatingArrayStoreThrowableTypes() {
-        return primitiveArrayStoreThrowableTypes();
-    }
-
-    /**
      * Returns the platform exceptions that primitive array stores can transport.
      *
      * @return ordered throwable internal names for primitive array stores
@@ -213,6 +195,25 @@ public final class BytecodeSupport {
      */
     public static boolean isTypedPrimitiveArrayStore(final int opcode) {
         return (opcode >= 79 && opcode <= 82) || (opcode >= 84 && opcode <= 86);
+    }
+
+    /**
+     * Checks whether a bytecode performs signed integral division or remainder.
+     *
+     * @param opcode JVM opcode
+     * @return whether the opcode is {@code idiv}, {@code ldiv}, {@code irem} or {@code lrem}
+     */
+    public static boolean isSignedIntegerDivisionOrRemainder(final int opcode) {
+        return opcode == 108 || opcode == 109 || opcode == 112 || opcode == 113;
+    }
+
+    /**
+     * Returns the platform exception transported by signed integral division and remainder.
+     *
+     * @return ordered throwable internal names for the four signed integral operators
+     */
+    public static List<String> signedIntegerDivisionThrowableTypes() {
+        return List.of("java/lang/ArithmeticException");
     }
 
     /**

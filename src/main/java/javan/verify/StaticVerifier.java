@@ -3417,10 +3417,13 @@ public final class StaticVerifier {
             return true;
         }
         if (instruction.opcode() == 83) {
-            return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
         }
         if (BytecodeSupport.isTypedPrimitiveArrayStore(instruction.opcode())) {
-            return supportedArrayThrowable(BytecodeSupport.primitiveArrayStoreThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.primitiveArrayStoreThrowableTypes(), catchType);
+        }
+        if (BytecodeSupport.isSignedIntegerDivisionOrRemainder(instruction.opcode())) {
+            return supportedPlatformThrowable(BytecodeSupport.signedIntegerDivisionThrowableTypes(), catchType);
         }
         return supportedCheckcastThrowable(classes, instruction, catchType);
     }
@@ -3437,15 +3440,18 @@ public final class StaticVerifier {
             return true;
         }
         if (instruction.opcode() == 83) {
-            return supportedArrayThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.objectArrayStoreThrowableTypes(), catchType);
         }
         if (BytecodeSupport.isTypedPrimitiveArrayStore(instruction.opcode())) {
-            return supportedArrayThrowable(BytecodeSupport.primitiveArrayStoreThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.primitiveArrayStoreThrowableTypes(), catchType);
+        }
+        if (BytecodeSupport.isSignedIntegerDivisionOrRemainder(instruction.opcode())) {
+            return supportedPlatformThrowable(BytecodeSupport.signedIntegerDivisionThrowableTypes(), catchType);
         }
         return supportedCheckcastThrowable(classes, instruction, catchType);
     }
 
-    private static boolean supportedArrayThrowable(
+    private static boolean supportedPlatformThrowable(
         final List<String> throwableTypes,
         final String catchType
     ) {
@@ -3462,22 +3468,22 @@ public final class StaticVerifier {
         final String catchType
     ) {
         if (instruction.opcode() == 46) {
-            return supportedArrayThrowable(BytecodeSupport.intArrayLoadThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.intArrayLoadThrowableTypes(), catchType);
         }
         if (instruction.opcode() == 47) {
-            return supportedArrayThrowable(BytecodeSupport.longArrayLoadThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.longArrayLoadThrowableTypes(), catchType);
         }
         if (instruction.opcode() == 48 || instruction.opcode() == 49) {
-            return supportedArrayThrowable(BytecodeSupport.floatingArrayLoadThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.floatingArrayLoadThrowableTypes(), catchType);
         }
         if (instruction.opcode() >= 51 && instruction.opcode() <= 53) {
-            return supportedArrayThrowable(BytecodeSupport.narrowArrayLoadThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.narrowArrayLoadThrowableTypes(), catchType);
         }
         if (instruction.opcode() == 50) {
-            return supportedArrayThrowable(BytecodeSupport.objectArrayLoadThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.objectArrayLoadThrowableTypes(), catchType);
         }
         if (instruction.opcode() == 190) {
-            return supportedArrayThrowable(BytecodeSupport.arrayLengthThrowableTypes(), catchType);
+            return supportedPlatformThrowable(BytecodeSupport.arrayLengthThrowableTypes(), catchType);
         }
         return false;
     }
@@ -4065,6 +4071,13 @@ public final class StaticVerifier {
                     }
                 }
             }
+            if (BytecodeSupport.isSignedIntegerDivisionOrRemainder(instruction.opcode())) {
+                for (final String type : BytecodeSupport.signedIntegerDivisionThrowableTypes()) {
+                    if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.dynamicRef().isPresent()) {
                 final Optional<RecordObjectMethodsCall> record = RecordObjectMethodsCall.resolveToString(
                     targetClass, targetMethod.orElseThrow(), instruction.dynamicRef().orElseThrow());
@@ -4643,11 +4656,14 @@ public final class StaticVerifier {
                 && !supportedGeneratedThrowableCall(classes, instruction)
                 && !supportedTransportedThrowableCall(classes, instruction, "java/lang/Throwable")
                 && !supportedArrayReadThrowable(instruction, "java/lang/Throwable")
-                && !(instruction.opcode() == 83 && supportedArrayThrowable(
+                && !(instruction.opcode() == 83 && supportedPlatformThrowable(
                     BytecodeSupport.objectArrayStoreThrowableTypes(), "java/lang/Throwable"))
                 && !(BytecodeSupport.isTypedPrimitiveArrayStore(instruction.opcode())
-                    && supportedArrayThrowable(
+                    && supportedPlatformThrowable(
                         BytecodeSupport.primitiveArrayStoreThrowableTypes(), "java/lang/Throwable"))
+                && !(BytecodeSupport.isSignedIntegerDivisionOrRemainder(instruction.opcode())
+                    && supportedPlatformThrowable(
+                        BytecodeSupport.signedIntegerDivisionThrowableTypes(), "java/lang/Throwable"))
                 && !(instruction.className().isPresent()
                     && JdkCallSupport.isThrowingRuntimeCheckcastTarget(
                         classes,

@@ -1817,6 +1817,46 @@ final class RuntimeSourceCoreSection {
             return javan_int_from_bits((uint32_t) left * (uint32_t) right);
         }
 
+        static void javan_integer_divide_by_zero(void) {
+            void* message = javan_string_copy("/ by zero");
+            void** roots[] = {&message};
+            javan_root_frame_push(roots, 1);
+            JavanSourceContext* source = javan_source_context_top;
+            javan_pending_throw(
+                "java/lang/ArithmeticException",
+                message,
+                source == NULL ? NULL : source->class_name,
+                source == NULL ? NULL : source->method,
+                source == NULL ? NULL : source->file,
+                source == NULL ? -1 : source->line,
+                source == NULL ? -1 : source->bytecode_offset,
+                source == NULL ? NULL : source->source_line
+            );
+            javan_root_frame_pop(roots);
+        }
+
+        int javan_int_divide_pending(int left, int right) {
+            if (right == 0) {
+                javan_integer_divide_by_zero();
+                return 0;
+            }
+            if (left == INT_MIN && right == -1) {
+                return INT_MIN;
+            }
+            return left / right;
+        }
+
+        int javan_int_remainder_pending(int left, int right) {
+            if (right == 0) {
+                javan_integer_divide_by_zero();
+                return 0;
+            }
+            if (left == INT_MIN && right == -1) {
+                return 0;
+            }
+            return left % right;
+        }
+
         long long javan_long_neg(long long value) {
             return javan_long_from_bits(UINT64_C(0) - (uint64_t) value);
         }
@@ -1831,6 +1871,28 @@ final class RuntimeSourceCoreSection {
 
         long long javan_long_multiply_wrapping(long long left, long long right) {
             return javan_long_from_bits((uint64_t) left * (uint64_t) right);
+        }
+
+        long long javan_long_divide_pending(long long left, long long right) {
+            if (right == 0) {
+                javan_integer_divide_by_zero();
+                return 0;
+            }
+            if (left == LLONG_MIN && right == -1) {
+                return LLONG_MIN;
+            }
+            return left / right;
+        }
+
+        long long javan_long_remainder_pending(long long left, long long right) {
+            if (right == 0) {
+                javan_integer_divide_by_zero();
+                return 0;
+            }
+            if (left == LLONG_MIN && right == -1) {
+                return 0;
+            }
+            return left % right;
         }
 
         int javan_int_shl(int value, int shift) {

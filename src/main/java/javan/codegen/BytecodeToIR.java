@@ -1140,6 +1140,13 @@ public final class BytecodeToIR {
                     }
                 }
             }
+            if (BytecodeSupport.isSignedIntegerDivisionOrRemainder(instruction.opcode())) {
+                for (final String type : BytecodeSupport.signedIntegerDivisionThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.methodRef().isPresent()) {
                 for (final String throwableType : JdkCallSupport.transportedPlatformThrowableTypes(
                     instruction.methodRef().orElseThrow()
@@ -1825,6 +1832,9 @@ public final class BytecodeToIR {
         }
         if (BytecodeSupport.isTypedPrimitiveArrayStore(bytecodeInstruction.opcode())) {
             possibleTypes.addAll(BytecodeSupport.primitiveArrayStoreThrowableTypes());
+        }
+        if (BytecodeSupport.isSignedIntegerDivisionOrRemainder(bytecodeInstruction.opcode())) {
+            possibleTypes.addAll(BytecodeSupport.signedIntegerDivisionThrowableTypes());
         }
         if (bytecodeInstruction.methodRef().isPresent()) {
             final MethodRef reference = bytecodeInstruction.methodRef().orElseThrow();
@@ -2560,10 +2570,14 @@ public final class BytecodeToIR {
                 binaryDouble(classFile, method, stack, "*");
                 break;
             case 108:
-                binaryInt(classFile, method, stack, "/");
+                signedIntegerDivisionOrRemainder(
+                    classFile, method, instruction, instructions, stack, localDeclarations, false, false
+                );
                 break;
             case 109:
-                binaryLong(classFile, method, stack, "/");
+                signedIntegerDivisionOrRemainder(
+                    classFile, method, instruction, instructions, stack, localDeclarations, true, false
+                );
                 break;
             case 110:
                 binaryFloat(classFile, method, stack, "/");
@@ -2572,10 +2586,14 @@ public final class BytecodeToIR {
                 binaryDouble(classFile, method, stack, "/");
                 break;
             case 112:
-                binaryInt(classFile, method, stack, "%");
+                signedIntegerDivisionOrRemainder(
+                    classFile, method, instruction, instructions, stack, localDeclarations, false, true
+                );
                 break;
             case 113:
-                binaryLong(classFile, method, stack, "%");
+                signedIntegerDivisionOrRemainder(
+                    classFile, method, instruction, instructions, stack, localDeclarations, true, true
+                );
                 break;
             case 114: {
                 final IrExpression right = popFloat(classFile, method, stack);
@@ -3032,6 +3050,45 @@ public final class BytecodeToIR {
         final IrExpression right = popLong(classFile, method, stack);
         final IrExpression left = popLong(classFile, method, stack);
         stack.add(StackValue.longExpression(IrExpression.longBinary(operator, left, right)));
+    }
+
+    static void signedIntegerDivisionOrRemainder(
+        final ClassFile classFile,
+        final MethodInfo method,
+        final Instruction instruction,
+        final List<IrInstruction> instructions,
+        final List<StackValue> stack,
+        final Map<Integer, IrLocal> localDeclarations,
+        final boolean wide,
+        final boolean remainder
+    ) {
+        final IrExpression right = wide
+            ? popLong(classFile, method, instruction, stack)
+            : popInt(classFile, method, instruction, stack);
+        final IrExpression left = wide
+            ? popLong(classFile, method, instruction, stack)
+            : popInt(classFile, method, instruction, stack);
+        final int resultIndex = localDeclarations.size();
+        final String resultName = (wide ? "long" : "int") + resultIndex;
+        localDeclarations.put(
+            Integer.MIN_VALUE + resultIndex,
+            new IrLocal(wide ? IrType.LONG : IrType.INT, resultName)
+        );
+        final String symbol = "javan_" + (wide ? "long" : "int")
+            + (remainder ? "_remainder_pending" : "_divide_pending");
+        if (wide) {
+            instructions.add(IrInstruction.assignLong(
+                resultName,
+                IrExpression.longCall(symbol, List.of(left, right))
+            ));
+            stack.add(StackValue.longExpression(IrExpression.longLocal(resultName)));
+        } else {
+            instructions.add(IrInstruction.assignInt(
+                resultName,
+                IrExpression.intCall(symbol, List.of(left, right))
+            ));
+            stack.add(StackValue.intExpression(IrExpression.intLocal(resultName)));
+        }
     }
 
     static void shiftInt(

@@ -5482,6 +5482,208 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void integerDivisionAndRemainderUseJavaSemanticsAndTransportFailures() throws Exception {
+        final Path project = project("integer-division-remainder-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int sequence;
+                private static int cleanups;
+                private static int completed;
+
+                private Main() {
+                }
+
+                private static int leftInt(final int value) {
+                    sequence = sequence * 10 + 1;
+                    return value;
+                }
+
+                private static int rightInt(final int value) {
+                    sequence = sequence * 10 + 2;
+                    return value;
+                }
+
+                private static long leftLong(final long value) {
+                    sequence = sequence * 10 + 1;
+                    return value;
+                }
+
+                private static long rightLong(final long value) {
+                    sequence = sequence * 10 + 2;
+                    return value;
+                }
+
+                private static int divideInt(final int left, final int right) {
+                    return left / right;
+                }
+
+                private static int remainderInt(final int left, final int right) {
+                    return left % right;
+                }
+
+                private static long divideLong(final long left, final long right) {
+                    return left / right;
+                }
+
+                private static long remainderLong(final long left, final long right) {
+                    return left % right;
+                }
+
+                private static int divideIntWithCleanup(final int left, final int right) {
+                    try {
+                        return left / right;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static long remainderLongWithCleanup(final long left, final long right) {
+                    try {
+                        return left % right;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static int caller(final int left, final int right) {
+                    final int result = divideInt(left, right);
+                    completed++;
+                    return result;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println(divideInt(-7, 3) + ":" + remainderInt(-7, 3));
+                    System.out.println(divideInt(7, -3) + ":" + remainderInt(7, -3));
+                    System.out.println(divideLong(-7L, 3L) + ":" + remainderLong(-7L, 3L));
+                    System.out.println(divideLong(7L, -3L) + ":" + remainderLong(7L, -3L));
+                    System.out.println(divideInt(Integer.MIN_VALUE, -1) + ":"
+                        + remainderInt(Integer.MIN_VALUE, -1));
+                    System.out.println(divideLong(Long.MIN_VALUE, -1L) + ":"
+                        + remainderLong(Long.MIN_VALUE, -1L));
+
+                    sequence = 0;
+                    try {
+                        System.out.println(leftInt(17) / rightInt(0));
+                    } catch (final ArithmeticException exception) {
+                        System.out.println("idiv:" + exception.getMessage() + ":" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        final long ignored = leftLong(19L) % rightLong(0L);
+                        System.out.println(ignored);
+                    } catch (final ArithmeticException exception) {
+                        System.out.println("lrem:" + exception.getMessage() + ":" + sequence);
+                    }
+                    try {
+                        System.out.println(remainderInt(23, 0));
+                    } catch (final ArithmeticException exception) {
+                        System.out.println("irem:" + exception.getMessage());
+                    }
+                    try {
+                        System.out.println(divideLong(29L, 0L));
+                    } catch (final ArithmeticException exception) {
+                        System.out.println("ldiv:" + exception.getMessage());
+                    }
+                    try {
+                        System.out.println(caller(31, 0));
+                    } catch (final ArithmeticException exception) {
+                        System.out.println("caller:" + exception.getMessage() + ":" + completed);
+                    }
+                    System.out.println(caller(35, 5) + ":" + completed);
+
+                    System.out.println(divideIntWithCleanup(37, 1) + ":" + cleanups);
+                    try {
+                        System.out.println(divideIntWithCleanup(41, 0));
+                    } catch (final ArithmeticException exception) {
+                        System.out.println("finally-idiv:" + exception.getMessage() + ":" + cleanups);
+                    }
+                    try {
+                        System.out.println(remainderLongWithCleanup(43L, 0L));
+                    } catch (final ArithmeticException exception) {
+                        System.out.println("finally-lrem:" + exception.getMessage() + ":" + cleanups);
+                    }
+                    System.out.println(remainderLongWithCleanup(47L, 5L) + ":" + cleanups);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> stress = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, stress)).isEqualTo(jvmOutput).isEqualTo("""
+            -2:-1
+            -2:1
+            -2:-1
+            -2:1
+            -2147483648:0
+            -9223372036854775808:0
+            idiv:/ by zero:12
+            lrem:/ by zero:12
+            irem:/ by zero
+            ldiv:/ by zero
+            caller:/ by zero:0
+            7:1
+            37:1
+            finally-idiv:/ by zero:2
+            finally-lrem:/ by zero:3
+            2:4
+            """);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.exitCode()).as(release.stderr()).isZero();
+        assertThat(process(
+            project,
+            List.of(project.resolve(".javan/bin/integer-division-remainder-transport").toString()),
+            defaultProcessTimeout(),
+            stress
+        ).stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
+    void uncaughtIntegerDivisionStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("integer-division-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static int divide(final int left, final int right) {
+                    return left / right;
+                }
+
+                private static int caller(final int left, final int right) {
+                    final int result = divide(left, right);
+                    System.out.println("effect");
+                    return result;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    caller(17, 0);
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult result = nativeRun(project);
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stdout()).isEqualTo("before\n");
+        assertThat(result.stderr()).contains(
+            "java/lang/ArithmeticException",
+            "/ by zero",
+            "return left / right;"
+        );
+    }
+
+    @Test
     void outerCatchHandlesCauseWrappingInsideItsProtectedRange() throws Exception {
         final Path project = project("platform-catch-cross-call-nested-cause");
         writeJava(project, "com.acme.Main", """
