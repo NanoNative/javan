@@ -5126,6 +5126,62 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void tableSwitchProtectedByFinallyRunsCleanupExactlyOnce() throws Exception {
+        final Path project = protectedSwitchFinallyProject(
+            "platform-catch-protected-table-switch-finally",
+            2,
+            """
+                case 0: return 10;
+                case 1: throw new IllegalStateException("table-body");
+                case 2: return 12;
+                default: return 19;
+            """
+        );
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(jvmOutput).isEqualTo("""
+            cleanup:1
+            value:10
+            cleanup:2
+            failure:table-body
+            cleanup:3
+            value:12
+            cleanup:4
+            value:19
+            total:4
+            """);
+        assertDefaultAndReleaseNativeOutput(project, jvmOutput);
+    }
+
+    @Test
+    void lookupSwitchProtectedByFinallyRunsCleanupExactlyOnce() throws Exception {
+        final Path project = protectedSwitchFinallyProject(
+            "platform-catch-protected-lookup-switch-finally",
+            100,
+            """
+                case 0: return 10;
+                case 1: throw new IllegalStateException("lookup-body");
+                case 100: return 12;
+                default: return 19;
+            """
+        );
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(jvmOutput).isEqualTo("""
+            cleanup:1
+            value:10
+            cleanup:2
+            failure:lookup-body
+            cleanup:3
+            value:12
+            cleanup:4
+            value:19
+            total:4
+            """);
+        assertDefaultAndReleaseNativeOutput(project, jvmOutput);
+    }
+
+    @Test
     void transitiveFinallyRethrowCannotDisappearAtNativeBoundary() throws Exception {
         final Path project = project("platform-catch-transitive-finally-uncaught");
         writeJava(project, "com.acme.Main", """
@@ -5278,6 +5334,71 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
             }
             """);
         return project;
+    }
+
+    private Path protectedSwitchFinallyProject(
+        final String name,
+        final int alternateMode,
+        final String switchCases
+    ) throws Exception {
+        final Path project = project(name);
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int cleanups;
+
+                private Main() {
+                }
+
+                private static int work(final int mode) {
+                    try {
+                        switch (mode) {
+            %s
+                        }
+                    } finally {
+                        cleanups++;
+                        System.out.println("cleanup:" + cleanups);
+                    }
+                }
+
+                private static void run(final int mode) {
+                    try {
+                        System.out.println("value:" + work(mode));
+                    } catch (final IllegalStateException exception) {
+                        System.out.println("failure:" + exception.getMessage());
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    run(0);
+                    run(1);
+                    run(%d);
+                    run(-1);
+                    System.out.println("total:" + cleanups);
+                }
+            }
+            """.formatted(switchCases.indent(12), alternateMode));
+        return project;
+    }
+
+    private void assertDefaultAndReleaseNativeOutput(final Path project, final String expected) {
+        final Map<String, String> environment = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, environment)).isEqualTo(expected);
+        final CliRun releaseBuild = run(tempDir, "build", project.toString(), "--release");
+        assertThat(releaseBuild.exitCode()).isZero();
+        final ProcessResult releaseRun = process(
+            project,
+            List.of(project.resolve(".javan/bin").resolve(project.getFileName()).toString()),
+            defaultProcessTimeout(),
+            environment
+        );
+        assertThat(releaseRun.exitCode()).isZero();
+        assertThat(releaseRun.stderr()).isEmpty();
+        assertThat(releaseRun.stdout()).isEqualTo(expected);
     }
 
     @Test

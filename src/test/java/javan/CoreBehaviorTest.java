@@ -7061,6 +7061,20 @@ final class CoreBehaviorTest {
     }
 
     @Test
+    void staticVerifierRejectsFinallyWhenTableSwitchEntersHandler() {
+        final List<Diagnostic> diagnostics = verifyExceptionTable(List.of(
+            instruction(0, 3, "iconst_0"),
+            tableSwitchInstruction(1, 1, 3, 5),
+            instruction(3, 177, "return"),
+            instruction(5, 75, "astore_0"),
+            instruction(6, 42, "aload_0"),
+            instruction(7, 191, "athrow")
+        ), new CodeException(0, 5, 5, Optional.empty()));
+
+        assertThat(diagnostics).extracting(Diagnostic::code).containsExactly("JAVAN014");
+    }
+
+    @Test
     void staticVerifierAcceptsNonTerminatingCatchAllLoop() {
         final List<Diagnostic> diagnostics = verifyExceptionTable(List.of(
             classInstruction(0, 187, "new", "java/lang/IllegalStateException"),

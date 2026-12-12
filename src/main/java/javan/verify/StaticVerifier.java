@@ -1843,9 +1843,14 @@ public final class StaticVerifier {
                 continue;
             }
             for (final Instruction instruction : instructions) {
+                final boolean outsideHandlerBody = instruction.offset() < handler.handlerPc()
+                    || instruction.offset() >= handlerEnd;
+                if (outsideHandlerBody
+                    && switchTargetsRange(instruction, handler.handlerPc(), handlerEnd)) {
+                    return true;
+                }
                 final int target = boundedBranchTarget(instruction);
-                if ((instruction.offset() < handler.handlerPc()
-                    || instruction.offset() >= handlerEnd)
+                if (outsideHandlerBody
                     && target >= handler.handlerPc()
                     && target < handlerEnd) {
                     final Optional<CaughtThrowableRethrowAnalysis.FinallyFlow> finallyFlow =
@@ -4672,7 +4677,7 @@ public final class StaticVerifier {
                     && supportedCheckcastThrowable(classes, instruction, "java/lang/Throwable"))
                 && !supportedInterruptedWaitProtectedInstruction(instruction)
                 && !supportedFinallyProtectedLocalInstruction(instruction)
-                && !supportedFinallyProtectedControlInstruction(instruction)
+                && !supportedFinallyProtectedBodyControlInstruction(instruction)
                 && !supportedFinallyCleanupInstruction(classes, instruction)
                 && !supportedProtectedFinallyRethrowInstruction(classes, code, handler, throwableLocal, instruction)) {
                 return false;
@@ -4800,6 +4805,11 @@ public final class StaticVerifier {
     private static boolean supportedFinallyProtectedControlInstruction(final Instruction instruction) {
         final int opcode = instruction.opcode();
         return (opcode >= 153 && opcode <= 167) || opcode == 198 || opcode == 199 || opcode == 200;
+    }
+
+    private static boolean supportedFinallyProtectedBodyControlInstruction(final Instruction instruction) {
+        final int opcode = instruction.opcode();
+        return supportedFinallyProtectedControlInstruction(instruction) || opcode == 170 || opcode == 171;
     }
 
     private static boolean handlerRethrowsCaughtThrowable(
