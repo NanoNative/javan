@@ -5194,12 +5194,28 @@ public final class CCodegen {
                 );
                 break;
             }
-            case ASSIGN_ARRAY_FLOAT:
-                emitArraySet(c, "javan_float_array_set", instruction.expression().orElseThrow().arguments(), objectResultSymbols, nativeWrapperSymbols);
+            case ASSIGN_ARRAY_FLOAT: {
+                final javan.ir.IrExpression store = instruction.expression().orElseThrow();
+                emitArraySet(
+                    c,
+                    "pending".equals(store.value()) ? "javan_float_array_set_pending" : "javan_float_array_set",
+                    store.arguments(),
+                    objectResultSymbols,
+                    nativeWrapperSymbols
+                );
                 break;
-            case ASSIGN_ARRAY_DOUBLE:
-                emitArraySet(c, "javan_double_array_set", instruction.expression().orElseThrow().arguments(), objectResultSymbols, nativeWrapperSymbols);
+            }
+            case ASSIGN_ARRAY_DOUBLE: {
+                final javan.ir.IrExpression store = instruction.expression().orElseThrow();
+                emitArraySet(
+                    c,
+                    "pending".equals(store.value()) ? "javan_double_array_set_pending" : "javan_double_array_set",
+                    store.arguments(),
+                    objectResultSymbols,
+                    nativeWrapperSymbols
+                );
                 break;
+            }
             case LABEL:
                 c.append(instruction.value().orElseThrow()).append(":").append(System.lineSeparator());
                 break;

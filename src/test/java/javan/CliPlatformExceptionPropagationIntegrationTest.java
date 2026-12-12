@@ -1957,6 +1957,293 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void floatingArrayStoresPreserveOrderBitsAndTransportFailures() throws Exception {
+        final Path project = project("floating-array-store-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int sequence;
+                private static int completed;
+                private static int cleanups;
+                private static float[] currentFloats;
+                private static double[] currentDoubles;
+
+                private Main() {
+                }
+
+                private static float[] orderedFloats(final float[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static double[] orderedDoubles(final double[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static int orderedIndex(final int index) {
+                    sequence = sequence * 10 + 2;
+                    return index;
+                }
+
+                private static float orderedFloatValue(final int bits) {
+                    sequence = sequence * 10 + 3;
+                    return Float.intBitsToFloat(bits);
+                }
+
+                private static double orderedDoubleValue(final long bits) {
+                    sequence = sequence * 10 + 3;
+                    return Double.longBitsToDouble(bits);
+                }
+
+                private static float failingFloatValue() {
+                    sequence = sequence * 10 + 3;
+                    throw new IllegalStateException("float-rhs");
+                }
+
+                private static double failingDoubleValue() {
+                    sequence = sequence * 10 + 3;
+                    throw new IllegalStateException("double-rhs");
+                }
+
+                private static void orderedFloatStore(final float[] values, final int index, final int bits) {
+                    orderedFloats(values)[orderedIndex(index)] = orderedFloatValue(bits);
+                    sequence = sequence * 10 + 4;
+                    completed++;
+                }
+
+                private static void orderedDoubleStore(final double[] values, final int index, final long bits) {
+                    orderedDoubles(values)[orderedIndex(index)] = orderedDoubleValue(bits);
+                    sequence = sequence * 10 + 4;
+                    completed++;
+                }
+
+                private static void floatRhsFailure(final float[] values, final int index) {
+                    orderedFloats(values)[orderedIndex(index)] = failingFloatValue();
+                }
+
+                private static void doubleRhsFailure(final double[] values, final int index) {
+                    orderedDoubles(values)[orderedIndex(index)] = failingDoubleValue();
+                }
+
+                private static int directFloatCatch(final float[] values, final int index, final float value) {
+                    try {
+                        values[index] = value;
+                        return 1;
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -1;
+                    }
+                }
+
+                private static void floatFinally(final float[] values, final int index, final float value) {
+                    try {
+                        values[index] = value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static void doubleFinally(final double[] values, final int index, final double value) {
+                    try {
+                        values[index] = value;
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static int replaceFloatsAndReturnIndex() {
+                    currentFloats = new float[] {Float.POSITIVE_INFINITY};
+                    return 0;
+                }
+
+                private static double replaceDoublesAndReturnValue() {
+                    currentDoubles = new double[] {Double.NEGATIVE_INFINITY};
+                    return Double.longBitsToDouble(0x7ff8000012345678L);
+                }
+
+                private static void storeIntoEvaluatedReceivers() {
+                    final float[] originalFloats = {1.0F};
+                    currentFloats = originalFloats;
+                    currentFloats[replaceFloatsAndReturnIndex()] = Float.intBitsToFloat(0x7fc01234);
+                    System.out.println(Float.floatToRawIntBits(originalFloats[0]));
+                    System.out.println(Float.floatToRawIntBits(currentFloats[0]));
+
+                    final double[] originalDoubles = {1.0};
+                    currentDoubles = originalDoubles;
+                    currentDoubles[0] = replaceDoublesAndReturnValue();
+                    System.out.println(Double.doubleToRawLongBits(originalDoubles[0]));
+                    System.out.println(Double.doubleToRawLongBits(currentDoubles[0]));
+                }
+
+                public static void main(final String[] args) {
+                    final float[] floats = {Float.MAX_VALUE};
+                    final double[] doubles = {Double.MAX_VALUE};
+                    System.out.println(Float.floatToRawIntBits(floats[0]));
+                    System.out.println(Double.doubleToRawLongBits(doubles[0]));
+
+                    sequence = 0;
+                    orderedFloatStore(floats, 0, 0x80000000);
+                    System.out.println(sequence);
+                    System.out.println(Float.floatToRawIntBits(floats[0]));
+                    System.out.println(completed);
+
+                    sequence = 0;
+                    orderedDoubleStore(doubles, 0, 0xfff0000000000000L);
+                    System.out.println(sequence);
+                    System.out.println(Double.doubleToRawLongBits(doubles[0]));
+                    System.out.println(completed);
+
+                    sequence = 0;
+                    try {
+                        orderedFloatStore(null, -1, 0x7f800000);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("float-null:" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        orderedDoubleStore(doubles, 1, 0x7ff8000012345678L);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("double-bounds:" + sequence);
+                    }
+
+                    sequence = 0;
+                    try {
+                        floatRhsFailure(null, -1);
+                    } catch (final IllegalStateException expected) {
+                        System.out.println(expected.getMessage() + ":" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        doubleRhsFailure(doubles, 1);
+                    } catch (final IllegalStateException expected) {
+                        System.out.println(expected.getMessage() + ":" + sequence);
+                    }
+                    System.out.println(Float.floatToRawIntBits(floats[0]));
+                    System.out.println(Double.doubleToRawLongBits(doubles[0]));
+                    System.out.println(directFloatCatch(floats, 1, Float.NaN));
+
+                    try {
+                        floatFinally(null, -1, Float.NEGATIVE_INFINITY);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("float-cleanup");
+                    }
+                    doubleFinally(doubles, 0, Double.longBitsToDouble(0x7ff8000012345678L));
+                    System.out.println(Double.doubleToRawLongBits(doubles[0]) + ":" + cleanups);
+
+                    orderedFloatStore(floats, 0, 0x7f800000);
+                    System.out.println(Float.floatToRawIntBits(floats[0]) + ":" + completed);
+                    storeIntoEvaluatedReceivers();
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> environment = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, environment)).isEqualTo(jvmOutput).isEqualTo("""
+            2139095039
+            9218868437227405311
+            1234
+            -2147483648
+            1
+            1234
+            -4503599627370496
+            2
+            float-null:123
+            double-bounds:123
+            float-rhs:123
+            double-rhs:123
+            -2147483648
+            -4503599627370496
+            -1
+            float-cleanup
+            9221120237346510456:2
+            2139095040:3
+            2143294004
+            2139095040
+            9221120237346510456
+            -4503599627370496
+            """);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.stderr()).isEmpty();
+        assertThat(release.exitCode()).isZero();
+        final ProcessResult releaseRun = process(
+            project,
+            List.of(project.resolve(".javan/bin/floating-array-store-transport").toString()),
+            defaultProcessTimeout(),
+            environment
+        );
+        assertThat(releaseRun.stderr()).isEmpty();
+        assertThat(releaseRun.exitCode()).isZero();
+        assertThat(releaseRun.stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
+    void uncaughtFloatingArrayStoreStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("floating-array-store-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static void floatStore(final float[] values, final int index, final float value) {
+                    values[index] = value;
+                }
+
+                private static void doubleStore(final double[] values, final int index, final double value) {
+                    values[index] = value;
+                }
+
+                private static void boundsCaller() {
+                    floatStore(new float[1], 1, Float.NaN);
+                    System.out.println("effect");
+                }
+
+                private static void nullCaller() {
+                    doubleStore(null, -1, Double.NaN);
+                    System.out.println("effect");
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    if (args.length == 0) {
+                        boundsCaller();
+                    } else {
+                        nullCaller();
+                    }
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult bounds = nativeRun(project);
+        assertThat(bounds.exitCode()).isNotZero();
+        assertThat(bounds.stdout()).isEqualTo("before\n");
+        assertThat(bounds.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "values[index] = value;"
+        );
+
+        final ProcessResult nullResult = process(
+            project,
+            List.of(project.resolve(".javan/bin/floating-array-store-uncaught").toString(), "null")
+        );
+        assertThat(nullResult.exitCode()).isNotZero();
+        assertThat(nullResult.stdout()).isEqualTo("before\n");
+        assertThat(nullResult.stderr()).contains(
+            "java/lang/NullPointerException",
+            "values[index] = value;"
+        );
+    }
+
+    @Test
     void arrayLengthPreservesValuesAndTransportsNullFailures() throws Exception {
         final Path project = project("array-length-transport");
         writeJava(project, "com.acme.Main", """

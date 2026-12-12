@@ -10592,6 +10592,19 @@ final class RuntimeSourceMemorySections {
             values->values[index] = value;
         }
 
+        void javan_float_array_set_pending(void* array, int index, float value) {
+            if (array == NULL) {
+                javan_array_access_throw("java/lang/NullPointerException");
+                return;
+            }
+            javan_float_array* values = (javan_float_array*) array;
+            if (index < 0 || index >= values->length) {
+                javan_array_access_throw("java/lang/ArrayIndexOutOfBoundsException");
+                return;
+            }
+            values->values[index] = value;
+        }
+
         double javan_double_array_get(void* array, int index) {
             javan_double_array* values = (javan_double_array*) javan_array_checked(array);
             javan_array_bounds_checked((javan_array_header*) values, index);
@@ -10614,6 +10627,19 @@ final class RuntimeSourceMemorySections {
         void javan_double_array_set(void* array, int index, double value) {
             javan_double_array* values = (javan_double_array*) javan_array_checked(array);
             javan_array_bounds_checked((javan_array_header*) values, index);
+            values->values[index] = value;
+        }
+
+        void javan_double_array_set_pending(void* array, int index, double value) {
+            if (array == NULL) {
+                javan_array_access_throw("java/lang/NullPointerException");
+                return;
+            }
+            javan_double_array* values = (javan_double_array*) array;
+            if (index < 0 || index >= values->length) {
+                javan_array_access_throw("java/lang/ArrayIndexOutOfBoundsException");
+                return;
+            }
             values->values[index] = value;
         }
 

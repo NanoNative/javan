@@ -188,6 +188,15 @@ public final class BytecodeSupport {
     }
 
     /**
+     * Returns the platform exceptions that float and double array stores can transport.
+     *
+     * @return ordered throwable internal names for {@code fastore} and {@code dastore}
+     */
+    public static List<String> floatingArrayStoreThrowableTypes() {
+        return intLongArrayStoreThrowableTypes();
+    }
+
+    /**
      * Checks a multidimensional array operand against its JVM array descriptor.
      *
      * @param descriptor JVM array descriptor

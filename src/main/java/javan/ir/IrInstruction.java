@@ -569,6 +569,26 @@ public record IrInstruction(
     }
 
     /**
+     * Creates a pending-aware float-array assignment instruction.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param expression assigned value
+     * @return IR instruction
+     */
+    public static IrInstruction assignPendingArrayFloat(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression expression
+    ) {
+        return new IrInstruction(
+            Op.ASSIGN_ARRAY_FLOAT,
+            Optional.empty(),
+            Optional.of(IrExpression.pendingFloatArrayAssignment(array, index, expression))
+        );
+    }
+
+    /**
      * Creates a double-array assignment instruction.
      *
      * @param array array expression
@@ -581,6 +601,26 @@ public record IrInstruction(
             Op.ASSIGN_ARRAY_DOUBLE,
             Optional.empty(),
             Optional.of(IrExpression.doubleArrayAssignment(array, index, expression))
+        );
+    }
+
+    /**
+     * Creates a pending-aware double-array assignment instruction.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param expression assigned value
+     * @return IR instruction
+     */
+    public static IrInstruction assignPendingArrayDouble(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression expression
+    ) {
+        return new IrInstruction(
+            Op.ASSIGN_ARRAY_DOUBLE,
+            Optional.empty(),
+            Optional.of(IrExpression.pendingDoubleArrayAssignment(array, index, expression))
         );
     }
 

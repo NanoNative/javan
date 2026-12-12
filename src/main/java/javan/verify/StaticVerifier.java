@@ -3422,6 +3422,9 @@ public final class StaticVerifier {
         if (instruction.opcode() == 79 || instruction.opcode() == 80) {
             return supportedArrayThrowable(BytecodeSupport.intLongArrayStoreThrowableTypes(), catchType);
         }
+        if (instruction.opcode() == 81 || instruction.opcode() == 82) {
+            return supportedArrayThrowable(BytecodeSupport.floatingArrayStoreThrowableTypes(), catchType);
+        }
         return supportedCheckcastThrowable(classes, instruction, catchType);
     }
 
@@ -3441,6 +3444,9 @@ public final class StaticVerifier {
         }
         if (instruction.opcode() == 79 || instruction.opcode() == 80) {
             return supportedArrayThrowable(BytecodeSupport.intLongArrayStoreThrowableTypes(), catchType);
+        }
+        if (instruction.opcode() == 81 || instruction.opcode() == 82) {
+            return supportedArrayThrowable(BytecodeSupport.floatingArrayStoreThrowableTypes(), catchType);
         }
         return supportedCheckcastThrowable(classes, instruction, catchType);
     }
@@ -4065,6 +4071,13 @@ public final class StaticVerifier {
                     }
                 }
             }
+            if (instruction.opcode() == 81 || instruction.opcode() == 82) {
+                for (final String type : BytecodeSupport.floatingArrayStoreThrowableTypes()) {
+                    if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.dynamicRef().isPresent()) {
                 final Optional<RecordObjectMethodsCall> record = RecordObjectMethodsCall.resolveToString(
                     targetClass, targetMethod.orElseThrow(), instruction.dynamicRef().orElseThrow());
@@ -4648,6 +4661,9 @@ public final class StaticVerifier {
                 && !((instruction.opcode() == 79 || instruction.opcode() == 80)
                     && supportedArrayThrowable(
                         BytecodeSupport.intLongArrayStoreThrowableTypes(), "java/lang/Throwable"))
+                && !((instruction.opcode() == 81 || instruction.opcode() == 82)
+                    && supportedArrayThrowable(
+                        BytecodeSupport.floatingArrayStoreThrowableTypes(), "java/lang/Throwable"))
                 && !(instruction.className().isPresent()
                     && JdkCallSupport.isThrowingRuntimeCheckcastTarget(
                         classes,

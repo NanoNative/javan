@@ -1140,6 +1140,13 @@ public final class BytecodeToIR {
                     }
                 }
             }
+            if (instruction.opcode() == 81 || instruction.opcode() == 82) {
+                for (final String type : BytecodeSupport.floatingArrayStoreThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.methodRef().isPresent()) {
                 for (final String throwableType : JdkCallSupport.transportedPlatformThrowableTypes(
                     instruction.methodRef().orElseThrow()
@@ -1825,6 +1832,9 @@ public final class BytecodeToIR {
         }
         if (bytecodeInstruction.opcode() == 79 || bytecodeInstruction.opcode() == 80) {
             possibleTypes.addAll(BytecodeSupport.intLongArrayStoreThrowableTypes());
+        }
+        if (bytecodeInstruction.opcode() == 81 || bytecodeInstruction.opcode() == 82) {
+            possibleTypes.addAll(BytecodeSupport.floatingArrayStoreThrowableTypes());
         }
         if (bytecodeInstruction.methodRef().isPresent()) {
             final MethodRef reference = bytecodeInstruction.methodRef().orElseThrow();
@@ -3788,7 +3798,7 @@ public final class BytecodeToIR {
         final IrExpression value = popFloat(classFile, method, stack);
         final IrExpression index = popInt(classFile, method, stack);
         final IrExpression array = popObject(classFile, method, stack);
-        instructions.add(IrInstruction.assignArrayFloat(array, index, value));
+        instructions.add(IrInstruction.assignPendingArrayFloat(array, index, value));
     }
 
     static void storeDoubleArray(
@@ -3800,7 +3810,7 @@ public final class BytecodeToIR {
         final IrExpression value = popDouble(classFile, method, stack);
         final IrExpression index = popInt(classFile, method, stack);
         final IrExpression array = popObject(classFile, method, stack);
-        instructions.add(IrInstruction.assignArrayDouble(array, index, value));
+        instructions.add(IrInstruction.assignPendingArrayDouble(array, index, value));
     }
 
     static void storeByteArray(

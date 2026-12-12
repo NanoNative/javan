@@ -7286,10 +7286,10 @@ final class CoreBehaviorTest {
     }
 
     @Test
-    void staticVerifierRejectsProtectedCallToGeneratedFloatArrayWriteHelper() {
+    void staticVerifierRejectsProtectedCallToGeneratedShortArrayWriteHelper() {
         final List<Diagnostic> diagnostics = verifyProtectedGeneratedHelper(
             "()V",
-            instruction(0, 81, "fastore"),
+            instruction(0, 86, "sastore"),
             instruction(1, 177, "return")
         );
 

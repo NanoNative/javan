@@ -806,6 +806,22 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
     }
 
     /**
+     * Creates a float-array store that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param value value expression
+     * @return pending-aware store expression
+     */
+    public static IrExpression pendingFloatArrayAssignment(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression value
+    ) {
+        return new IrExpression(Kind.ARRAY_ASSIGN_FLOAT, IrType.VOID, "pending", List.of(array, index, value));
+    }
+
+    /**
      * Creates a double-array store expression.
      *
      * @param array array expression
@@ -815,6 +831,22 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
      */
     public static IrExpression doubleArrayAssignment(final IrExpression array, final IrExpression index, final IrExpression value) {
         return new IrExpression(Kind.ARRAY_ASSIGN_DOUBLE, IrType.VOID, "", List.of(array, index, value));
+    }
+
+    /**
+     * Creates a double-array store that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @param value value expression
+     * @return pending-aware store expression
+     */
+    public static IrExpression pendingDoubleArrayAssignment(
+        final IrExpression array,
+        final IrExpression index,
+        final IrExpression value
+    ) {
+        return new IrExpression(Kind.ARRAY_ASSIGN_DOUBLE, IrType.VOID, "pending", List.of(array, index, value));
     }
 
     /**
