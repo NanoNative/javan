@@ -354,6 +354,14 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
                     }
                 }
 
+                private static long longRead(final long[] values, final int index) {
+                    try {
+                        return values[index];
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
                 private static int arrayLength(final Object[] values) {
                     try {
                         return values.length;
@@ -374,6 +382,12 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
                     return value;
                 }
 
+                private static long longCaller(final long[] values, final int index) {
+                    final long value = longRead(values, index);
+                    completed++;
+                    return value;
+                }
+
                 private static int lengthCaller(final Object[] values) {
                     final int value = arrayLength(values);
                     completed++;
@@ -384,6 +398,7 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
                     final String marker = "marker";
                     final Object[] references = new Object[] {marker, null};
                     final int[] integers = new int[] {37, 0};
+                    final long[] longs = new long[] {Long.MIN_VALUE, Long.MAX_VALUE};
                     System.out.println(referenceCaller(references, 0) == marker);
                     System.out.println(referenceCaller(references, 1) == null);
                     System.out.println(cleanups + ":" + completed);
@@ -412,6 +427,20 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
                         System.out.println("int-bounds:" + cleanups + ":" + completed);
                     }
 
+                    System.out.println(longCaller(longs, 0));
+                    System.out.println(longCaller(longs, 1));
+                    System.out.println(cleanups + ":" + completed);
+                    try {
+                        longCaller(null, -1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("long-null:" + cleanups + ":" + completed);
+                    }
+                    try {
+                        longCaller(longs, 2);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("long-bounds:" + cleanups + ":" + completed);
+                    }
+
                     System.out.println(lengthCaller(references));
                     System.out.println(cleanups + ":" + completed);
                     try {
@@ -421,6 +450,7 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
                     }
                     System.out.println(referenceCaller(references, 0) == marker);
                     System.out.println(intCaller(integers, 0));
+                    System.out.println(longCaller(longs, 0));
                     System.out.println(lengthCaller(references));
                     System.out.println(cleanups + ":" + completed);
                 }
@@ -444,13 +474,19 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
             6:4
             int-null:7:4
             int-bounds:8:4
+            -9223372036854775808
+            9223372036854775807
+            10:6
+            long-null:11:6
+            long-bounds:12:6
             2
-            9:5
-            length-null:10:5
+            13:7
+            length-null:14:7
             true
             37
+            -9223372036854775808
             2
-            13:8
+            18:11
             """);
 
         final CliRun release = run(tempDir, "build", project.toString(), "--release");
@@ -871,6 +907,200 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
         final ProcessResult nullResult = process(
             project,
             List.of(project.resolve(".javan/bin/int-array-load-uncaught").toString(), "null")
+        );
+        assertThat(nullResult.exitCode()).isNotZero();
+        assertThat(nullResult.stdout()).isEqualTo("before\n");
+        assertThat(nullResult.stderr()).contains(
+            "java/lang/NullPointerException",
+            "return values[index];"
+        );
+    }
+
+    @Test
+    void longArrayLoadsPreserveEvaluationOrderAndTransportFailures() throws Exception {
+        final Path project = project("long-array-load-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int completed;
+                private static int sequence;
+
+                private Main() {
+                }
+
+                private static long load(final long[] values, final int index) {
+                    return values[index];
+                }
+
+                private static long caller(final long[] values, final int index) {
+                    final long value = load(values, index);
+                    completed++;
+                    return value;
+                }
+
+                private static long caughtNull(final long[] values, final int index) {
+                    try {
+                        return caller(values, index);
+                    } catch (final NullPointerException expected) {
+                        return -10L;
+                    }
+                }
+
+                private static long caughtBounds(final long[] values, final int index) {
+                    try {
+                        return caller(values, index);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -20L;
+                    }
+                }
+
+                private static long directCaughtNull(final long[] values, final int index) {
+                    try {
+                        return values[index];
+                    } catch (final NullPointerException expected) {
+                        return -30L;
+                    }
+                }
+
+                private static long directCaughtBounds(final long[] values, final int index) {
+                    try {
+                        return values[index];
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -40L;
+                    }
+                }
+
+                private static long[] orderedArray(final long[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static int orderedIndex(final int index) {
+                    sequence = sequence * 10 + 2;
+                    return index;
+                }
+
+                private static long orderedLoad(final long[] values, final int index) {
+                    return orderedArray(values)[orderedIndex(index)];
+                }
+
+                private static long loadThenReplace(long[] values) {
+                    return values[2] + (values = new long[] {9L})[0];
+                }
+
+                private static long mutateFirst(final long[] values) {
+                    values[0] = 99L;
+                    return 1L;
+                }
+
+                private static long loadThenMutate(final long[] values) {
+                    return values[0] + mutateFirst(values);
+                }
+
+                public static void main(final String[] args) {
+                    final long[] values = new long[] {Long.MAX_VALUE, 0L, -7L};
+                    System.out.println(load(values, 0));
+                    System.out.println(load(values, 1));
+                    System.out.println(caughtNull(null, -1));
+                    System.out.println(completed);
+                    System.out.println(caughtBounds(values, -1));
+                    System.out.println(caughtBounds(values, 3));
+                    System.out.println(completed);
+                    System.out.println(directCaughtNull(null, -1));
+                    System.out.println(directCaughtBounds(values, 3));
+
+                    sequence = 0;
+                    try {
+                        orderedLoad(null, -1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("null:" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        orderedLoad(values, 3);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("bounds:" + sequence);
+                    }
+
+                    System.out.println(loadThenReplace(values));
+                    final long[] mutable = new long[] {5L};
+                    System.out.println(loadThenMutate(mutable) + ":" + mutable[0]);
+                    System.out.println(caughtBounds(values, 0));
+                    System.out.println(caughtBounds(values, 1));
+                    System.out.println(completed);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        assertThat(nativeOutput(project, Map.of(
+            "JAVAN_HEAP_LIMIT_BYTES", "2048",
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        ))).isEqualTo(jvmOutput).isEqualTo("""
+            9223372036854775807
+            0
+            -10
+            0
+            -20
+            -20
+            0
+            -30
+            -40
+            null:12
+            bounds:12
+            2
+            6:99
+            9223372036854775807
+            0
+            2
+            """);
+    }
+
+    @Test
+    void uncaughtLongArrayLoadStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("long-array-load-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int effects;
+
+                private Main() {
+                }
+
+                private static long load(final long[] values, final int index) {
+                    return values[index];
+                }
+
+                private static long caller(final long[] values, final int index) {
+                    final long value = load(values, index);
+                    effects++;
+                    System.out.println("effect");
+                    return value;
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    caller(args.length == 0 ? new long[1] : null, 1);
+                    System.out.println("after:" + effects);
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult bounds = nativeRun(project);
+        assertThat(bounds.exitCode()).isNotZero();
+        assertThat(bounds.stdout()).isEqualTo("before\n");
+        assertThat(bounds.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "return values[index];"
+        );
+
+        final ProcessResult nullResult = process(
+            project,
+            List.of(project.resolve(".javan/bin/long-array-load-uncaught").toString(), "null")
         );
         assertThat(nullResult.exitCode()).isNotZero();
         assertThat(nullResult.stdout()).isEqualTo("before\n");

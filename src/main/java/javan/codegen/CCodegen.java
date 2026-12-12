@@ -4769,7 +4769,9 @@ public final class CCodegen {
                 case LONG_ARRAY_ALLOCATION:
                     return "javan_long_array_new(" + expression(expression.arguments().get(0)) + ")";
                 case LONG_ARRAY_LOAD:
-                    return "javan_long_array_get("
+                    return ("pending".equals(expression.value())
+                        ? "javan_long_array_get_pending("
+                        : "javan_long_array_get(")
                         + expression(expression.arguments().get(0))
                         + ", "
                         + expression(expression.arguments().get(1))

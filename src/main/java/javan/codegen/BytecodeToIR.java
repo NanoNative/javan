@@ -1095,6 +1095,13 @@ public final class BytecodeToIR {
                     }
                 }
             }
+            if (instruction.opcode() == 47) {
+                for (final String type : BytecodeSupport.longArrayLoadThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.opcode() == 190) {
                 for (final String type : BytecodeSupport.arrayLengthThrowableTypes()) {
                     if (!caughtBy(classes, method, instruction.offset(), type)) {
@@ -1780,6 +1787,9 @@ public final class BytecodeToIR {
         if (bytecodeInstruction.opcode() == 46) {
             possibleTypes.addAll(BytecodeSupport.intArrayLoadThrowableTypes());
         }
+        if (bytecodeInstruction.opcode() == 47) {
+            possibleTypes.addAll(BytecodeSupport.longArrayLoadThrowableTypes());
+        }
         if (bytecodeInstruction.opcode() == 83) {
             possibleTypes.addAll(BytecodeSupport.objectArrayStoreThrowableTypes());
         }
@@ -2326,7 +2336,13 @@ public final class BytecodeToIR {
                 );
                 break;
             case 47:
-                loadLongArray(classFile, method, stack);
+                loadLongArray(
+                    classFile,
+                    method,
+                    instructions,
+                    stack,
+                    localDeclarations
+                );
                 break;
             case 48:
                 loadFloatArray(classFile, method, stack);
@@ -3538,15 +3554,7 @@ public final class BytecodeToIR {
             instructions.add(IrInstruction.assignObject(arrayLocal, array));
             array = IrExpression.objectLocal(arrayLocal);
         }
-        final boolean stableBinaryIndex = index.kind() == IrExpression.Kind.INT_BINARY
-            && switch (index.value()) {
-                case "+", "-", "*", "&", "|", "^" -> true;
-                default -> false;
-            }
-                && isRepeatableDuplicateExpression(index.arguments().get(0), Map.of())
-                && isRepeatableDuplicateExpression(index.arguments().get(1), Map.of());
-        final boolean stableIndex = isRepeatableDuplicateExpression(index, Map.of()) || stableBinaryIndex;
-        if (!stableIndex) {
+        if (!stableArrayIndex(index)) {
             final String indexLocal = BytecodeToIRDynamicSupport.newIntLocal(localDeclarations);
             instructions.add(IrInstruction.assignInt(indexLocal, index));
             index = IrExpression.intLocal(indexLocal);
@@ -3559,11 +3567,41 @@ public final class BytecodeToIR {
     static void loadLongArray(
         final ClassFile classFile,
         final MethodInfo method,
-        final List<StackValue> stack
+        final List<IrInstruction> instructions,
+        final List<StackValue> stack,
+        final Map<Integer, IrLocal> localDeclarations
     ) {
-        final IrExpression index = popInt(classFile, method, stack);
-        final IrExpression array = popObject(classFile, method, stack);
-        stack.add(StackValue.longExpression(IrExpression.longArrayLoad(array, index)));
+        IrExpression index = popInt(classFile, method, stack);
+        IrExpression array = popObject(classFile, method, stack);
+        if (!isRepeatableDuplicateExpression(array, Map.of())) {
+            final String arrayLocal = BytecodeToIRDynamicSupport.newObjectLocal(localDeclarations);
+            instructions.add(IrInstruction.assignObject(arrayLocal, array));
+            array = IrExpression.objectLocal(arrayLocal);
+        }
+        if (!stableArrayIndex(index)) {
+            final String indexLocal = BytecodeToIRDynamicSupport.newIntLocal(localDeclarations);
+            instructions.add(IrInstruction.assignInt(indexLocal, index));
+            index = IrExpression.intLocal(indexLocal);
+        }
+        final int resultLocalIndex = localDeclarations.size();
+        final String resultLocal = "long" + resultLocalIndex;
+        localDeclarations.put(
+            Integer.MIN_VALUE + resultLocalIndex,
+            new IrLocal(IrType.LONG, resultLocal)
+        );
+        instructions.add(IrInstruction.assignLong(resultLocal, IrExpression.pendingLongArrayLoad(array, index)));
+        stack.add(StackValue.longExpression(IrExpression.longLocal(resultLocal)));
+    }
+
+    static boolean stableArrayIndex(final IrExpression index) {
+        final boolean stableBinaryIndex = index.kind() == IrExpression.Kind.INT_BINARY
+            && switch (index.value()) {
+                case "+", "-", "*", "&", "|", "^" -> true;
+                default -> false;
+            }
+                && isRepeatableDuplicateExpression(index.arguments().get(0), Map.of())
+                && isRepeatableDuplicateExpression(index.arguments().get(1), Map.of());
+        return isRepeatableDuplicateExpression(index, Map.of()) || stableBinaryIndex;
     }
 
     static void loadFloatArray(

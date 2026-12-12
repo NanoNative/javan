@@ -187,6 +187,56 @@ final class CliEscapeClassificationIntegrationTest extends CliIntegrationSupport
     }
 
     @Test
+    void releaseStackLongArrayTransportsBoundsFailure() throws Exception {
+        final Path project = project("stack-long-array-bounds");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                public static void main(final String[] args) {
+                    final long[] values = new long[] {Long.MIN_VALUE};
+                    int index = 1;
+                    if (args.length == 1) {
+                        index = 0;
+                    }
+                    System.out.println(values[index]);
+                }
+            }
+            """);
+
+        final CliRun build = runSlow(tempDir, "build", project.toString(), "--release");
+
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        final Path binary = project.resolve(".javan/bin/stack-long-array-bounds");
+        final Map<String, String> stress = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(process(
+            project,
+            List.of(binary.toString(), "valid"),
+            defaultProcessTimeout(),
+            stress
+        ).stdout()).isEqualTo("-9223372036854775808\n");
+        final ProcessResult result = process(
+            project,
+            List.of(binary.toString()),
+            defaultProcessTimeout(),
+            stress
+        );
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "System.out.println(values[index]);"
+        );
+        assertThat(Files.readString(project.resolve(".javan/reports/optimizations.json")))
+            .contains("\"stackAllocated\": 1");
+    }
+
+    @Test
     void releaseStackObjectPreservesIdentityAndManagedFields() throws Exception {
         final Path project = project("stack-object-allocation");
         writeJava(project, "com.acme.Main", """

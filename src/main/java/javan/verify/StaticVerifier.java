@@ -3442,6 +3442,9 @@ public final class StaticVerifier {
         if (instruction.opcode() == 46) {
             return supportedArrayThrowable(BytecodeSupport.intArrayLoadThrowableTypes(), catchType);
         }
+        if (instruction.opcode() == 47) {
+            return supportedArrayThrowable(BytecodeSupport.longArrayLoadThrowableTypes(), catchType);
+        }
         if (instruction.opcode() == 50) {
             return supportedArrayThrowable(BytecodeSupport.objectArrayLoadThrowableTypes(), catchType);
         }
@@ -3983,6 +3986,13 @@ public final class StaticVerifier {
             }
             if (instruction.opcode() == 46) {
                 for (final String type : BytecodeSupport.intArrayLoadThrowableTypes()) {
+                    if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
+            if (instruction.opcode() == 47) {
+                for (final String type : BytecodeSupport.longArrayLoadThrowableTypes()) {
                     if (!caughtByThrowableHandler(classes, code, instruction.offset(), type)) {
                         result.add(type);
                     }

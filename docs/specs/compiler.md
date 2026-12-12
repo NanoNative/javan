@@ -547,7 +547,8 @@ Reference array loads evaluate the array before the index, preserve successful o
 null elements, and transport `NullPointerException` or `ArrayIndexOutOfBoundsException` through
 supported handlers and generated callers. The index is evaluated even when the array is null, and
 null receiver failure takes precedence over an invalid index.
-Primitive `int[]` loads have the same evaluation, failure-order and exception-transport behavior.
+Primitive `int[]` and `long[]` loads have the same evaluation, failure-order and
+exception-transport behavior.
 Successful values, including zero, are loaded eagerly before later local assignments. Other
 primitive array load widths retain their existing runtime-helper boundary.
 Reference array stores check a null receiver and bounds before component compatibility. For array
@@ -557,7 +558,7 @@ types, retained application subtypes and interfaces, compatible nested arrays, a
 stores remain accepted. Opaque platform or legacy component and value types without canonical
 metadata retain the previous unchecked boundary to avoid rejecting valid stores.
 Supported javac catch-all `finally` handlers may directly protect these checked reference stores,
-typed object and `int[]` element reads, array length reads, and modeled throwing checkcasts to
+typed object, `int[]` and `long[]` element reads, array length reads, and modeled throwing checkcasts to
 String, boxed primitive wrappers, built-in arrays, `Number` or `Number[]`. Cleanup runs exactly once
 before a successful return or before the original pending exception continues to a typed caller or
 the native boundary. Other primitive array element reads retain their existing handler boundary.

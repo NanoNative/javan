@@ -130,6 +130,15 @@ public final class BytecodeSupport {
     }
 
     /**
+     * Returns the platform exceptions that a long array load can transport.
+     *
+     * @return ordered throwable internal names for {@code laload}
+     */
+    public static List<String> longArrayLoadThrowableTypes() {
+        return intArrayLoadThrowableTypes();
+    }
+
+    /**
      * Returns the platform exceptions that an array length read can transport.
      *
      * @return ordered throwable internal names for {@code arraylength}
