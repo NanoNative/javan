@@ -1105,6 +1105,13 @@ public final class BytecodeToIR {
                     }
                 }
             }
+            if (instruction.opcode() == 48 || instruction.opcode() == 49) {
+                for (final String type : BytecodeSupport.floatingArrayLoadThrowableTypes()) {
+                    if (!caughtBy(classes, method, instruction.offset(), type)) {
+                        result.add(type);
+                    }
+                }
+            }
             if (instruction.opcode() == 190) {
                 for (final String type : BytecodeSupport.arrayLengthThrowableTypes()) {
                     if (!caughtBy(classes, method, instruction.offset(), type)) {
@@ -1793,6 +1800,9 @@ public final class BytecodeToIR {
         if (bytecodeInstruction.opcode() == 47) {
             possibleTypes.addAll(BytecodeSupport.longArrayLoadThrowableTypes());
         }
+        if (bytecodeInstruction.opcode() == 48 || bytecodeInstruction.opcode() == 49) {
+            possibleTypes.addAll(BytecodeSupport.floatingArrayLoadThrowableTypes());
+        }
         if (bytecodeInstruction.opcode() == 83) {
             possibleTypes.addAll(BytecodeSupport.objectArrayStoreThrowableTypes());
         }
@@ -2348,10 +2358,22 @@ public final class BytecodeToIR {
                 );
                 break;
             case 48:
-                loadFloatArray(classFile, method, stack);
+                loadFloatArray(
+                    classFile,
+                    method,
+                    instructions,
+                    stack,
+                    localDeclarations
+                );
                 break;
             case 49:
-                loadDoubleArray(classFile, method, stack);
+                loadDoubleArray(
+                    classFile,
+                    method,
+                    instructions,
+                    stack,
+                    localDeclarations
+                );
                 break;
             case 51:
                 loadByteArray(classFile, method, stack);
@@ -3610,21 +3632,59 @@ public final class BytecodeToIR {
     static void loadFloatArray(
         final ClassFile classFile,
         final MethodInfo method,
-        final List<StackValue> stack
+        final List<IrInstruction> instructions,
+        final List<StackValue> stack,
+        final Map<Integer, IrLocal> localDeclarations
     ) {
-        final IrExpression index = popInt(classFile, method, stack);
-        final IrExpression array = popObject(classFile, method, stack);
-        stack.add(StackValue.floatExpression(IrExpression.floatArrayLoad(array, index)));
+        IrExpression index = popInt(classFile, method, stack);
+        IrExpression array = popObject(classFile, method, stack);
+        if (!isRepeatableDuplicateExpression(array, Map.of())) {
+            final String arrayLocal = BytecodeToIRDynamicSupport.newObjectLocal(localDeclarations);
+            instructions.add(IrInstruction.assignObject(arrayLocal, array));
+            array = IrExpression.objectLocal(arrayLocal);
+        }
+        if (!stableArrayIndex(index)) {
+            final String indexLocal = BytecodeToIRDynamicSupport.newIntLocal(localDeclarations);
+            instructions.add(IrInstruction.assignInt(indexLocal, index));
+            index = IrExpression.intLocal(indexLocal);
+        }
+        final int resultLocalIndex = localDeclarations.size();
+        final String resultLocal = "float" + resultLocalIndex;
+        localDeclarations.put(
+            Integer.MIN_VALUE + resultLocalIndex,
+            new IrLocal(IrType.FLOAT, resultLocal)
+        );
+        instructions.add(IrInstruction.assignFloat(resultLocal, IrExpression.pendingFloatArrayLoad(array, index)));
+        stack.add(StackValue.floatExpression(IrExpression.floatLocal(resultLocal)));
     }
 
     static void loadDoubleArray(
         final ClassFile classFile,
         final MethodInfo method,
-        final List<StackValue> stack
+        final List<IrInstruction> instructions,
+        final List<StackValue> stack,
+        final Map<Integer, IrLocal> localDeclarations
     ) {
-        final IrExpression index = popInt(classFile, method, stack);
-        final IrExpression array = popObject(classFile, method, stack);
-        stack.add(StackValue.doubleExpression(IrExpression.doubleArrayLoad(array, index)));
+        IrExpression index = popInt(classFile, method, stack);
+        IrExpression array = popObject(classFile, method, stack);
+        if (!isRepeatableDuplicateExpression(array, Map.of())) {
+            final String arrayLocal = BytecodeToIRDynamicSupport.newObjectLocal(localDeclarations);
+            instructions.add(IrInstruction.assignObject(arrayLocal, array));
+            array = IrExpression.objectLocal(arrayLocal);
+        }
+        if (!stableArrayIndex(index)) {
+            final String indexLocal = BytecodeToIRDynamicSupport.newIntLocal(localDeclarations);
+            instructions.add(IrInstruction.assignInt(indexLocal, index));
+            index = IrExpression.intLocal(indexLocal);
+        }
+        final int resultLocalIndex = localDeclarations.size();
+        final String resultLocal = "double" + resultLocalIndex;
+        localDeclarations.put(
+            Integer.MIN_VALUE + resultLocalIndex,
+            new IrLocal(IrType.DOUBLE, resultLocal)
+        );
+        instructions.add(IrInstruction.assignDouble(resultLocal, IrExpression.pendingDoubleArrayLoad(array, index)));
+        stack.add(StackValue.doubleExpression(IrExpression.doubleLocal(resultLocal)));
     }
 
     static void loadByteArray(

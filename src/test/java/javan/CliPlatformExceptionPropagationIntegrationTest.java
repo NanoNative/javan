@@ -1111,6 +1111,290 @@ final class CliPlatformExceptionPropagationIntegrationTest extends CliIntegratio
     }
 
     @Test
+    void floatingArrayLoadsPreserveBitsAndTransportFailures() throws Exception {
+        final Path project = project("floating-array-load-transport");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private static int completed;
+                private static int sequence;
+                private static int cleanups;
+
+                private Main() {
+                }
+
+                private static float loadFloat(final float[] values, final int index) {
+                    return values[index];
+                }
+
+                private static double loadDouble(final double[] values, final int index) {
+                    return values[index];
+                }
+
+                private static float floatCaller(final float[] values, final int index) {
+                    final float value = loadFloat(values, index);
+                    completed++;
+                    return value;
+                }
+
+                private static double doubleCaller(final double[] values, final int index) {
+                    final double value = loadDouble(values, index);
+                    completed++;
+                    return value;
+                }
+
+                private static float caughtFloatNull(final float[] values, final int index) {
+                    try {
+                        return floatCaller(values, index);
+                    } catch (final NullPointerException expected) {
+                        return -10.0F;
+                    }
+                }
+
+                private static double caughtDoubleBounds(final double[] values, final int index) {
+                    try {
+                        return doubleCaller(values, index);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -20.0D;
+                    }
+                }
+
+                private static float directFloatBounds(final float[] values, final int index) {
+                    try {
+                        return values[index];
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        return -30.0F;
+                    }
+                }
+
+                private static double directDoubleNull(final double[] values, final int index) {
+                    try {
+                        return values[index];
+                    } catch (final NullPointerException expected) {
+                        return -40.0D;
+                    }
+                }
+
+                private static float[] orderedFloatArray(final float[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static double[] orderedDoubleArray(final double[] values) {
+                    sequence = sequence * 10 + 1;
+                    return values;
+                }
+
+                private static int orderedIndex(final int index) {
+                    sequence = sequence * 10 + 2;
+                    return index;
+                }
+
+                private static float orderedFloatLoad(final float[] values, final int index) {
+                    return orderedFloatArray(values)[orderedIndex(index)];
+                }
+
+                private static double orderedDoubleLoad(final double[] values, final int index) {
+                    return orderedDoubleArray(values)[orderedIndex(index)];
+                }
+
+                private static float loadThenReplace(float[] values) {
+                    return values[0] + (values = new float[] {4.0F})[0];
+                }
+
+                private static double mutateDouble(final double[] values) {
+                    values[0] = 99.0D;
+                    return 1.0D;
+                }
+
+                private static double loadThenMutate(final double[] values) {
+                    return values[0] + mutateDouble(values);
+                }
+
+                private static float floatFinally(final float[] values, final int index) {
+                    try {
+                        return values[index];
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                private static double doubleFinally(final double[] values, final int index) {
+                    try {
+                        return values[index];
+                    } finally {
+                        cleanups++;
+                    }
+                }
+
+                public static void main(final String[] args) {
+                    final float[] floats = new float[] {
+                        0.0F,
+                        -0.0F,
+                        Float.intBitsToFloat(0x7fc12345),
+                        Float.POSITIVE_INFINITY
+                    };
+                    final double[] doubles = new double[] {
+                        0.0D,
+                        -0.0D,
+                        Double.longBitsToDouble(0x7ff8123456789abCL),
+                        Double.NEGATIVE_INFINITY
+                    };
+                    for (int index = 0; index < floats.length; index++) {
+                        System.out.println(Float.floatToRawIntBits(floatCaller(floats, index)));
+                    }
+                    for (int index = 0; index < doubles.length; index++) {
+                        System.out.println(Double.doubleToRawLongBits(doubleCaller(doubles, index)));
+                    }
+                    System.out.println(caughtFloatNull(null, -1));
+                    System.out.println(caughtDoubleBounds(doubles, 4));
+                    System.out.println(directFloatBounds(floats, -1));
+                    System.out.println(directDoubleNull(null, 4));
+                    System.out.println(completed);
+
+                    sequence = 0;
+                    try {
+                        orderedFloatLoad(null, -1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("float-null:" + sequence);
+                    }
+                    sequence = 0;
+                    try {
+                        orderedDoubleLoad(doubles, 4);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("double-bounds:" + sequence);
+                    }
+
+                    System.out.println(loadThenReplace(new float[] {2.0F}));
+                    final double[] mutable = new double[] {5.0D};
+                    System.out.println(loadThenMutate(mutable) + ":" + mutable[0]);
+
+                    try {
+                        floatFinally(null, -1);
+                    } catch (final NullPointerException expected) {
+                        System.out.println("float-cleanup");
+                    }
+                    try {
+                        doubleFinally(doubles, 4);
+                    } catch (final ArrayIndexOutOfBoundsException expected) {
+                        System.out.println("double-cleanup");
+                    }
+                    System.out.println(cleanups);
+                    System.out.println(Float.floatToRawIntBits(floatFinally(floats, 2)));
+                    System.out.println(Double.doubleToRawLongBits(doubleFinally(doubles, 2)));
+                    System.out.println(cleanups);
+                }
+            }
+            """);
+
+        final String jvmOutput = runJvm(project, "com.acme.Main");
+        final Map<String, String> environment = Map.of(
+            "JAVAN_GC_STRESS", "1",
+            "JAVAN_GC_SAFEPOINT_INTERVAL", "1"
+        );
+        assertThat(nativeOutput(project, environment)).isEqualTo(jvmOutput).isEqualTo("""
+            0
+            -2147483648
+            2143363909
+            2139095040
+            0
+            -9223372036854775808
+            9221140253039434428
+            -4503599627370496
+            -10.0
+            -20.0
+            -30.0
+            -40.0
+            8
+            float-null:12
+            double-bounds:12
+            6.0
+            6.0:99.0
+            float-cleanup
+            double-cleanup
+            2
+            2143363909
+            9221140253039434428
+            4
+            """);
+
+        final CliRun release = run(tempDir, "build", project.toString(), "--release");
+        assertThat(release.stderr()).isEmpty();
+        assertThat(release.exitCode()).isZero();
+        final ProcessResult releaseRun = process(
+            project,
+            List.of(project.resolve(".javan/bin/floating-array-load-transport").toString()),
+            defaultProcessTimeout(),
+            environment
+        );
+        assertThat(releaseRun.stderr()).isEmpty();
+        assertThat(releaseRun.exitCode()).isZero();
+        assertThat(releaseRun.stdout()).isEqualTo(jvmOutput);
+    }
+
+    @Test
+    void uncaughtFloatingArrayLoadStopsCallerBeforeSideEffects() throws Exception {
+        final Path project = project("floating-array-load-uncaught");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+
+            public final class Main {
+                private Main() {
+                }
+
+                private static float floatLoad(final float[] values, final int index) {
+                    return values[index];
+                }
+
+                private static double doubleLoad(final double[] values, final int index) {
+                    return values[index];
+                }
+
+                private static void floatCaller() {
+                    floatLoad(new float[1], 1);
+                    System.out.println("effect");
+                }
+
+                private static void doubleCaller() {
+                    doubleLoad(null, -1);
+                    System.out.println("effect");
+                }
+
+                public static void main(final String[] args) {
+                    System.out.println("before");
+                    if (args.length == 0) {
+                        floatCaller();
+                    } else {
+                        doubleCaller();
+                    }
+                    System.out.println("after");
+                }
+            }
+            """);
+
+        build(project);
+        final ProcessResult bounds = nativeRun(project);
+        assertThat(bounds.exitCode()).isNotZero();
+        assertThat(bounds.stdout()).isEqualTo("before\n");
+        assertThat(bounds.stderr()).contains(
+            "java/lang/ArrayIndexOutOfBoundsException",
+            "return values[index];"
+        );
+
+        final ProcessResult nullResult = process(
+            project,
+            List.of(project.resolve(".javan/bin/floating-array-load-uncaught").toString(), "null")
+        );
+        assertThat(nullResult.exitCode()).isNotZero();
+        assertThat(nullResult.stdout()).isEqualTo("before\n");
+        assertThat(nullResult.stderr()).contains(
+            "java/lang/NullPointerException",
+            "return values[index];"
+        );
+    }
+
+    @Test
     void arrayLengthPreservesValuesAndTransportsNullFailures() throws Exception {
         final Path project = project("array-length-transport");
         writeJava(project, "com.acme.Main", """

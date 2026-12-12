@@ -4779,7 +4779,9 @@ public final class CCodegen {
                 case FLOAT_ARRAY_ALLOCATION:
                     return "javan_float_array_new(" + expression(expression.arguments().get(0)) + ")";
                 case FLOAT_ARRAY_LOAD:
-                    return "javan_float_array_get("
+                    return ("pending".equals(expression.value())
+                        ? "javan_float_array_get_pending("
+                        : "javan_float_array_get(")
                         + expression(expression.arguments().get(0))
                         + ", "
                         + expression(expression.arguments().get(1))
@@ -4787,7 +4789,9 @@ public final class CCodegen {
                 case DOUBLE_ARRAY_ALLOCATION:
                     return "javan_double_array_new(" + expression(expression.arguments().get(0)) + ")";
                 case DOUBLE_ARRAY_LOAD:
-                    return "javan_double_array_get("
+                    return ("pending".equals(expression.value())
+                        ? "javan_double_array_get_pending("
+                        : "javan_double_array_get(")
                         + expression(expression.arguments().get(0))
                         + ", "
                         + expression(expression.arguments().get(1))

@@ -139,6 +139,15 @@ public final class BytecodeSupport {
     }
 
     /**
+     * Returns the platform exceptions that a floating-point array load can transport.
+     *
+     * @return ordered throwable internal names for {@code faload} and {@code daload}
+     */
+    public static List<String> floatingArrayLoadThrowableTypes() {
+        return longArrayLoadThrowableTypes();
+    }
+
+    /**
      * Returns the platform exceptions that an array length read can transport.
      *
      * @return ordered throwable internal names for {@code arraylength}

@@ -397,6 +397,17 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
     }
 
     /**
+     * Creates a float-array load that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @return pending-aware load expression
+     */
+    public static IrExpression pendingFloatArrayLoad(final IrExpression array, final IrExpression index) {
+        return new IrExpression(Kind.FLOAT_ARRAY_LOAD, IrType.FLOAT, "pending", List.of(array, index));
+    }
+
+    /**
      * Creates a double-array allocation expression.
      *
      * @param length array length expression
@@ -415,6 +426,17 @@ public record IrExpression(Kind kind, IrType type, String value, List<IrExpressi
      */
     public static IrExpression doubleArrayLoad(final IrExpression array, final IrExpression index) {
         return new IrExpression(Kind.DOUBLE_ARRAY_LOAD, IrType.DOUBLE, "", List.of(array, index));
+    }
+
+    /**
+     * Creates a double-array load that reports null and bounds failures through pending exception state.
+     *
+     * @param array array expression
+     * @param index index expression
+     * @return pending-aware load expression
+     */
+    public static IrExpression pendingDoubleArrayLoad(final IrExpression array, final IrExpression index) {
+        return new IrExpression(Kind.DOUBLE_ARRAY_LOAD, IrType.DOUBLE, "pending", List.of(array, index));
     }
 
     /**
