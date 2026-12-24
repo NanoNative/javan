@@ -117,11 +117,10 @@ public final class ReachabilityAnalyzer {
         List<EntryPoint> serviceRoots = List.of();
         List<String> serviceTypes = List.of();
         boolean serviceRootsResolved = false;
-        CallGraph graph;
         while (true) {
             final List<EntryPoint> roots = new ArrayList<>(entries);
             roots.addAll(serviceRoots);
-            graph = analyzePass(classes, roots, declaredExternalLeaves, instantiatedTypes, false);
+            final Traversal graph = analyzePass(classes, roots, instantiatedTypes);
             if (!serviceProviders.isEmpty()
                 && !serviceRootsResolved
                 && usesServiceLoader(classes, graph.reachableMethods())) {
@@ -133,7 +132,16 @@ public final class ReachabilityAnalyzer {
             final InstantiatedTypeAnalysis.Result discovered =
                 InstantiatedTypeAnalysis.analyze(classes, graph.reachableMethods(), roots, serviceTypes);
             if (discovered.equals(instantiatedTypes)) {
-                return analyzePass(classes, roots, declaredExternalLeaves, instantiatedTypes, true);
+                final FunctionValueFlow.Result flow =
+                    FunctionValueFlow.analyze(classes, graph.reachableMethods(), declaredExternalLeaves);
+                return new CallGraph(
+                    graph.entryPoint(),
+                    graph.reachableMethods(),
+                    resolveCallbackDiagnostics(graph.diagnostics(), graph.pendingCallbackUses(), flow),
+                    graph.callEdges(),
+                    flow,
+                    instantiatedTypes
+                );
             }
             instantiatedTypes = discovered;
         }
@@ -291,12 +299,10 @@ public final class ReachabilityAnalyzer {
         return List.copyOf(result);
     }
 
-    private static CallGraph analyzePass(
+    private static Traversal analyzePass(
         final Map<String, ClassFile> classes,
         final List<EntryPoint> entries,
-        final List<EntryPoint> declaredExternalLeaves,
-        final InstantiatedTypeAnalysis.Result instantiatedTypes,
-        final boolean complete
+        final InstantiatedTypeAnalysis.Result instantiatedTypes
     ) {
         final MethodRefFactsCache methodRefFacts = new MethodRefFactsCache(classes);
         final EntryPointPool entryPoints = new EntryPointPool();
@@ -425,20 +431,22 @@ public final class ReachabilityAnalyzer {
                 break;
             }
         }
-        final List<EntryPoint> closedReachable = List.copyOf(reachable);
-        final FunctionValueFlow.Result functionValueFlow = complete
-            ? FunctionValueFlow.analyze(classes, closedReachable, declaredExternalLeaves)
-            : FunctionValueFlow.Result.unavailable();
-        return new CallGraph(
+        return new Traversal(
             roots.getFirst(),
-            closedReachable,
-            complete
-                ? resolveCallbackDiagnostics(diagnostics, pendingCallbackUses, functionValueFlow)
-                : List.of(),
-            callEdges.snapshot(),
-            functionValueFlow,
-            instantiatedTypes
+            List.copyOf(reachable),
+            List.copyOf(diagnostics),
+            List.copyOf(pendingCallbackUses),
+            callEdges.snapshot()
         );
+    }
+
+    private record Traversal(
+        EntryPoint entryPoint,
+        List<EntryPoint> reachableMethods,
+        List<Diagnostic> diagnostics,
+        List<PendingCallbackUse> pendingCallbackUses,
+        List<CallEdge> callEdges
+    ) {
     }
 
     private static void enqueueReflectiveInvocationTargets(

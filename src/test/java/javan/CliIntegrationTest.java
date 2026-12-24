@@ -3424,6 +3424,9 @@ final class CliIntegrationTest extends CliIntegrationSupport {
 
         assertThat(run.exitCode()).isEqualTo(2);
         assertThat(run.stderr()).contains("error[JAVAN011]");
+        final CliRun repeated = run(tempDir, "check", project.resolve(".javan/classes").toString());
+        assertThat(repeated.exitCode()).isEqualTo(2);
+        assertThat(repeated.stderr()).isEqualTo(run.stderr());
     }
 
     @Test

@@ -21,6 +21,50 @@ import static org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD;
 @NativeTest
 final class CliCoreSemanticsIntegrationTest extends CliIntegrationSupport {
     @Test
+    void refinedDispatchResolvesProvisionalMissingTargetDiagnostics() throws Exception {
+        final Path project = project("refined-dispatch-diagnostics");
+        writeJava(project, "com.acme.Main", """
+            package com.acme;
+            public final class Main {
+                public static void main(String[] args) {
+                    Value value = new Live();
+                    System.out.println(value.value());
+                }
+            }
+            interface Value { int value(); }
+            final class Live implements Value {
+                public int value() { return 42; }
+            }
+            final class Dead implements Value {
+                public int value() { return -1; }
+            }
+            """);
+        assertThat(runJvm(project, "com.acme.Main")).isEqualTo("42\n");
+        final Path classes = project.resolve("jvm-classes");
+
+        final CliRun build = run(tempDir, "build", classes.toString(),
+            "--main", "com.acme.Main", "--output", "refined-dispatch-diagnostics");
+
+        assertThat(build.exitCode()).as(build.stderr()).isZero();
+        assertThat(build.stderr()).doesNotContain("JAVAN012");
+        final ProcessResult nativeRun = process(project,
+            List.of(project.resolve(".javan/bin/refined-dispatch-diagnostics").toString()));
+        assertThat(nativeRun.exitCode()).as(nativeRun.stderr()).isZero();
+        assertThat(nativeRun.stdout()).isEqualTo("42\n");
+        final Path reports = project.resolve(".javan/reports");
+        assertThat(Files.readString(reports.resolve("diagnostics.json")))
+            .contains("\"diagnostics\": 0").doesNotContain("JAVAN012");
+        final String reachability = Files.readString(reports.resolve("reachability.txt"));
+        assertThat(reachability).contains("com/acme/Live.value()I")
+            .doesNotContain("com/acme/Dead.value()I");
+        final String callGraph = Files.readString(reports.resolve("call-graph.json"));
+        final CliRun repeated = run(tempDir, "check", classes.toString(), "--main", "com.acme.Main");
+        assertThat(repeated.exitCode()).as(repeated.stderr()).isZero();
+        assertThat(Files.readString(reports.resolve("reachability.txt"))).isEqualTo(reachability);
+        assertThat(Files.readString(reports.resolve("call-graph.json"))).isEqualTo(callGraph);
+    }
+
+    @Test
     void buildOmitsUnusedClassMetadataWithoutRenumberingLiveTypes() throws Exception {
         final Path project = project("reachable-class-metadata");
         writeJava(project, "com.acme.AlphaUnused", """
