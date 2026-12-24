@@ -1894,6 +1894,34 @@ final class CoreBehaviorTest {
     }
 
     @Test
+    void reachabilityPreservesRootAndEdgeOrderOnRepeatedAnalysis() {
+        final EntryPoint first = new EntryPoint("com/acme/Main", "z", "()V");
+        final EntryPoint second = new EntryPoint("com/acme/Main", "a", "()V");
+        final EntryPoint shared = new EntryPoint("com/acme/Main", "shared", "()V");
+        final MethodRef sharedCall = new MethodRef("com/acme/Main", "shared", "()V");
+        final Map<String, ClassFile> classes = Map.of("com/acme/Main", classWithMethods(
+            "com/acme/Main", "java/lang/Object", 0, List.of(),
+            methodInfo("z", "()V", instruction(0, 184, "invokestatic", sharedCall), instruction(3, 177, "return")),
+            methodInfo("a", "()V", instruction(0, 184, "invokestatic", sharedCall), instruction(3, 177, "return")),
+            new MethodInfo(0x0008, "shared", "()V",
+                Optional.of(new CodeAttribute(0, 0, new byte[]{(byte) 177}, 0,
+                    List.of(instruction(0, 177, "return")))))
+        ));
+        final ReachabilityAnalyzer analyzer = new ReachabilityAnalyzer();
+        final CallGraph graph = analyzer.analyze(classes, List.of(first, second));
+        assertThat(graph.entryPoint()).isEqualTo(first);
+        assertThat(graph.reachableMethods()).containsExactly(first, second, shared);
+        assertThat(graph.callEdges()).containsExactly(new CallEdge(first, shared), new CallEdge(second, shared));
+        assertThat(graph.diagnostics()).isEmpty();
+
+        final CallGraph repeated = analyzer.analyze(classes, List.of(second, first));
+        assertThat(repeated.entryPoint()).isEqualTo(second);
+        assertThat(repeated.reachableMethods()).containsExactly(second, first, shared);
+        assertThat(repeated.callEdges()).containsExactly(new CallEdge(second, shared), new CallEdge(first, shared));
+        assertThat(repeated.diagnostics()).isEmpty();
+    }
+
+    @Test
     void reachabilityReportsMissingEntryMethod() {
         final CallGraph graph = new ReachabilityAnalyzer().analyze(
             Map.of("com/acme/Main", classWithMethods("com/acme/Main", "java/lang/Object", 0, List.of())),
