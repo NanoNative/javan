@@ -160,6 +160,51 @@ The full five-probe self-host sanitizer run passed with leak detection enabled,
 root-frame counters were all zero. Component verification and CI evidence are
 tracked in [PR #326](https://github.com/NanoNative/javan/pull/326).
 
+## Stable Reachability Traversal
+
+On 2026-12-24, main `71258328` was compared with `1a7f0fbe` through native
+`javan check` and `javan build`. Reachability previously traversed the same method
+graph again after receiver-type discovery reached a fixed point. It now retains
+that final traversal and performs callback-flow analysis and diagnostic resolution
+once, without repeating graph discovery. Earlier passes still discard their
+provisional diagnostics. There is no new persistent cache or parallel execution.
+
+Both compilers were built with JDK 25.0.4 and Apple Clang 21.0.0 on macOS ARM64
+(Apple M1 Max, 64 GiB RAM), using default non-release C flags. They processed the
+same frozen main snapshot: 473 classes, 468 reachable classes and 5,406 reachable
+methods. Its sorted SHA-256 class-file manifest hash was
+`1a1174d15d16fffc58aafda28f897c225a2566deb0b74e083fdcc874d1ae53a8`.
+Commands used a 1 GiB managed heap and `/usr/bin/time -lp`:
+
+```sh
+JAVAN_HEAP_LIMIT_BYTES=1073741824 javan check input/classes --main javan.Main
+JAVAN_HEAP_LIMIT_BYTES=1073741824 javan build input/classes --main javan.Main --output compiler-proof
+```
+
+| Workload | Before wall / CPU | After wall / CPU | Before / after peak RSS |
+| --- | ---: | ---: | ---: |
+| Full self-check, median of three | 288.25s / 287.99s | 272.75s / 272.50s | 5.03 / 5.01 GiB |
+| Cold native self-build, one run each | 946.01s / 944.73s | 909.25s / 908.22s | 7.67 / 7.53 GiB |
+
+Self-check wall and CPU time fell 5.4%. Cold build wall and CPU time fell 3.9%,
+saving 37 seconds in this workload. Check pairs were interleaved, with candidate
+first in the second pair. Baseline wall times were 283.17, 291.62 and 288.25 seconds;
+candidate times were 269.73, 273.52 and 272.75 seconds. No owned heavy verification
+ran during measurements, but the host was shared. One cold pair is not a universal
+performance guarantee. Memory differences are small and not a separate guarantee.
+
+All three pairs produced byte-identical call-graph, instantiated-types, diagnostics,
+receiver-provenance, class-initialization, control-flow and reachability reports.
+Both cold builds rebuilt all 66 objects, produced runnable compilers and emitted
+byte-identical C sources. The
+[CLI regression](../src/test/java/javan/CliCoreSemanticsIntegrationTest.java)
+checks that dispatch refinement resolves provisional missing-target diagnostics.
+[Repeated missing-dependency checks](../src/test/java/javan/CliIntegrationTest.java)
+preserve real failures, and the
+[public analyzer test](../src/test/java/javan/CoreBehaviorTest.java)
+checks exact root, method and edge order, including repeat use with reversed roots.
+Package and CI evidence is tracked in [PR #342](https://github.com/NanoNative/javan/pull/342).
+
 ## HTTP Request Root Handoff
 
 On 2026-10-29, the existing `http-server-loopback` sanitizer fixture reproduced
