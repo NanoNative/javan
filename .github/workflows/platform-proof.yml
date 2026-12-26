@@ -44,7 +44,7 @@ jobs:
 
       - name: "🔍 Java"
         id: java_info
-        uses: YunaBraska/java-info-action@7a178ff2b0222107efbaab0c457c2ff09a84a801 # 3.0.14
+        uses: YunaBraska/java-info-action@edd468c7de6a4899aba16783c6dea2c9ebf7d194 # 3.0.15
 
       - name: "☕ JDK [${{ steps.java_info.outputs.java_version }}]"
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
